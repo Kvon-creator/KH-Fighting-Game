@@ -453,34 +453,44 @@ void fragment() {
 ## L / M / H in the air, from neutral or as a cancel from a jumping attack that hit. A forward-rolling buzzsaw: no
 ## gravity while it rolls, AS_FRAMES frames at AS_VEL (px / frame, x forward, y down) - L short and flat, M longer
 ## and angled up, H homing on an airborne opponent at AS_HOME_SPEED. A hit window opens every AS_HIT_EVERY frames
-## (up to AS_HITS hits); each hit pops the opponent up a little and carries them along at Sora's speed. On a hit it
-## ends in AS_RECOVERY frames of hang, then he falls under control. A miss: he falls with no actions until he lands.
+## (up to AS_HITS hits); each hit pops the opponent up a little and carries them along (AS_CARRY of Sora's speed). At
+## the end its momentum carries him on forward while he drops (AS_END_*); after a hit only its chains are open until he
+## lands (_sp_post); a miss: no actions at all until he lands.
 ## Chains (Kvon: "the L and M versions of spiral [are] chainable into other aerial specials and the H version can chain
 ## into normal aerials and special aerial attacks"): once it has hit, L / M cancel only into Aerial Finish; H also
 ## into a jumping attack. Once per jump.
-const AS_FRAMES := {&"light": 14, &"medium": 18, &"heavy": 20}
-const AS_VEL := {&"light": Vector2(13.0, 0.0), &"medium": Vector2(12.0, -4.0), &"heavy": Vector2(12.0, -2.0)}
-const AS_HOME_SPEED := 14.0
-const AS_HIT_EVERY := 4
+## Kvon (December 3): "none of the spiral versions travel far enough" (was 14 / 18 / 20 frames at 13 / 12.6 / 12 px:
+## ~180-280 px; now ~330 / ~390 / ~420), "Heavy spiral doesn't track the opponent as intended" (it only leaned a fixed
+## direction a little toward them each frame; now its direction turns toward the opponent's body every frame, AS_HOME_TURN
+## of the way, until he passes them), "the momentum of the spiral [should] carry him forward before sending towards the
+## ground at the end" (AS_END_CARRY forward, AS_END_DROP down + fast fall; no hang).
+const AS_FRAMES := {&"light": 22, &"medium": 26, &"heavy": 28}
+const AS_VEL := {&"light": Vector2(15.0, 0.0), &"medium": Vector2(14.5, -3.5), &"heavy": Vector2(15.0, -1.5)}
+const AS_HOME_SPEED := 15.0
+const AS_HOME_TURN := 0.3
+const AS_HIT_EVERY := 5
 const AS_HITS := 4
 const AS_POP := 4.0
-const AS_RECOVERY := 6
+const AS_END_CARRY := 9.0
+const AS_END_DROP := 4.0
+const AS_CARRY := 0.85     # the opponent is carried at this share of his speed (all of it left them drifting out of reach)
+const AF_DRIFT := 4.0      # px / frame he drifts toward them during the Finish's circular slashes
 ## Aerial Finish (Kvon, December 3; KH2's Aerial Finish - design/references/Aerial_FInish.gif): quarter circle forward
 ## (down, down-forward, forward) + L / M / H in the air, from neutral or as a cancel from a jumping attack / Aerial Spiral that
-## hit. He hangs in the air for three circular slashes (hit windows at AF_SLASH_AT, each AF_SLASH_OPEN frames) that keep
-## the opponent floating; Kvon picked "button picks the ending": L ends there (AF_L_END, then he falls under control -
+## hit. He hangs in the air (drifting AF_DRIFT toward them) for circular slashes (AF_SLASHES, each AF_SLASH_OPEN frames)
+## that keep the opponent floating; Kvon picked "button picks the ending": L ends there (then he falls under control -
 ## they are still in the air to keep comboing), M adds a side slash knocking them toward the wall, H the diagonal
 ## finisher (hard knockdown, down and away). Once per jump.
-const AF_SLASH_AT := [4, 10, 16]
+## Kvon (December 3): "I would like H Aerial Finish to be five hits" - four circular slashes + the finisher for H.
+const AF_SLASHES := {&"light": [4, 10, 16], &"medium": [4, 10, 16], &"heavy": [4, 10, 16, 22]}
 const AF_SLASH_OPEN := 3
-const AF_L_END := 22
 const AF_ENDER_OPEN := [5, 8]   # frames into the ender drawing sequence its hit window spans
 const AF_FLOAT_V := 3.0
 const AF_FLOAT_G := 0.22        # the floating opponent's gravity between the slashes
 const HARD_LIE := 25            # extra frames on the floor after the H finisher's hard knockdown
 const AIR_SPECIAL_ANIMS := [&"attack_as", &"attack_af", &"attack_af_m", &"attack_af_h"]
 ## Stand-in hit areas (px from his feet, facing right) while the hit window is open - the stand-in drawings have none.
-const AIR_SPECIAL_HITBOX := {&"attack_as": Rect2(-70, -230, 210, 200), &"attack_af": Rect2(-150, -290, 340, 300),
+const AIR_SPECIAL_HITBOX := {&"attack_as": Rect2(-70, -230, 210, 200), &"attack_af": Rect2(-150, -290, 380, 300),
 	&"attack_af_m": Rect2(0, -250, 230, 220), &"attack_af_h": Rect2(0, -270, 230, 290)}
 ## Level mid (Kvon, December 3: "Neither move should hit overhead") - blocked standing or crouching.
 const AIR_HITS := {&"attack_as": {"strength": &"light", "damage": 150, "freeze": 4, "level": &"mid"},
@@ -617,6 +627,7 @@ var _sp_vel := Vector2.ZERO  # the spiral's world velocity this frame
 var _as_used := false
 var _af_used := false
 var _air_lock := false    # a missed Aerial Spiral: no actions until he lands
+var _sp_post := &""       # falling after a Spiral that hit (its strength): only its chains until he lands
 var _hard_down := false
 var _qr_air := false  # risen off the floor by the Heavy's hit 2
 var _qr_vy := 0.0
@@ -720,6 +731,7 @@ func reset(start_x: float, face: float) -> void:
 	_sp_kind = &""
 	_sp_open = false
 	_air_lock = false
+	_sp_post = &""
 	_hard_down = false
 	_dash_tick = -1
 	_spin_tick = -1
@@ -807,6 +819,21 @@ func is_airborne() -> bool:
 ## During a hit-freeze (no game frame for him): remembers new jump / attack / dash presses (input buffer).
 func buffer_input(inp: Dictionary) -> void:
 	_record_presses(inp)
+	_record_dirs(inp)  # (Kvon: couldn't cancel into the aerial specials - motions typed during the pause were lost)
+
+
+## The direction history for the motion inputs (numpad: 2 down, 3 down-forward, 6 forward, 1 down-back, 4 back, 0 other).
+## Also during a hit-pause (buffer_input), where players type the motion of the special they cancel into.
+func _record_dirs(inp: Dictionary) -> void:
+	var fw: bool = inp.get("forward", false) and not inp.get("back", false)
+	var bk: bool = inp.get("back", false) and not inp.get("forward", false)
+	var dn: bool = inp.get("down", false)
+	var code := (3 if fw else (1 if bk else 2)) if dn else (6 if fw else (4 if bk else 0))
+	if not _dir_hist.is_empty() and _dir_hist[-1][0] == _tick and _dir_hist[-1][1] == code:
+		return  # (the pause repeats the same tick: keep one entry per change)
+	_dir_hist.append([_tick, code])
+	if _dir_hist.size() > QCF_WINDOW + QCF_PRESS + 12:
+		_dir_hist.pop_front()
 
 
 ## Input buffer (Kvon, November 11: 5 frames, everywhere): a new press of an attack, jump or dash button is
@@ -848,12 +875,7 @@ func step(inp: Dictionary) -> void:
 	_back_held = inp.get("back", false)
 	_down_held = inp.get("down", false)
 	_jump_held = inp.get("up", false)
-	var fw: bool = inp.get("forward", false) and not inp.get("back", false)
-	var bk: bool = inp.get("back", false) and not inp.get("forward", false)
-	# Numpad notation: 2 down, 3 down-forward, 6 forward, 1 down-back, 4 back, 0 other.
-	_dir_hist.append([_tick, ((3 if fw else (1 if bk else 2)) if _down_held else (6 if fw else (4 if bk else 0)))])
-	if _dir_hist.size() > QCF_WINDOW + QCF_PRESS + 2:
-		_dir_hist.pop_front()
+	_record_dirs(inp)
 	if state == &"held":
 		# Escape (Kvon: by grabbing back): Medium + Heavy, the second of them pressed while the first is held.
 		var m_new: bool = inp.get("medium", false) and not _was.get("medium", false)
@@ -933,6 +955,17 @@ func step(inp: Dictionary) -> void:
 			return
 		if _sp_kind != &"":
 			_sp_step(pressed_strength)
+			return
+		if _sp_post != &"":
+			# Falling after a Spiral that hit: L / M -> only Aerial Finish; H -> Aerial Finish or a jumping attack.
+			if pressed_strength != &"" and not _af_used and _motion_done(2, 3, 6):
+				_sp_post = &""
+				_start_air_special(&"finish", pressed_strength)
+				return
+			if _sp_post == &"heavy" and pressed_strength != &"" and not air_attacking:
+				_sp_post = &""
+				_start_air_attack(pressed_strength)
+			_air_step()
 			return
 		# Aerial Spiral (quarter circle back) / Aerial Finish (quarter circle forward) + a button (Kvon, December 3:
 		# "Switch the inputs for the abilities" - they were the other way round): from neutral in the air or cancelling a
@@ -1375,6 +1408,7 @@ func _land() -> void:
 	_air_lock = false
 	_sp_kind = &""
 	_sp_open = false
+	_sp_post = &""
 	if grab_air:
 		grab_t = -1  # landing ends an air grab's reach, miss or follow-through
 		grab_part = &""
@@ -1619,6 +1653,7 @@ func _end_moves() -> void:
 	_sp_kind = &""
 	_sp_open = false
 	_air_lock = false
+	_sp_post = &""
 	_press_at.clear()
 	_pending.clear()
 	_after_dash = false
@@ -1786,6 +1821,17 @@ func _sp_show(anim: StringName, drawing: int) -> void:
 	attack_hit = hit_was
 
 
+## Starts a jumping attack (from a Heavy Spiral's chain).
+func _start_air_attack(strength: StringName) -> void:
+	_air_atk_anim = StringName("attack_j" + strength)
+	_air_atk_tick = 0
+	_use(["light", "medium", "heavy"])
+	attack_hit = false
+	attack_guarded = false
+	fast_fall_hit = false
+	_spin_tick = -1
+
+
 func _end_air_special(fall_free := true) -> void:
 	_sp_kind = &""
 	_sp_open = false
@@ -1810,24 +1856,21 @@ func _sp_step(pressed_strength: StringName) -> void:
 				_sp_kind = &""
 				_sp_open = false
 				_vy = 0.0
-				_vx = 3.0
-				_air_atk_anim = StringName("attack_j" + pressed_strength)
-				_air_atk_tick = 0
-				_use(["light", "medium", "heavy"])
-				attack_hit = false
-				attack_guarded = false
-				fast_fall_hit = false
+				_vx = AS_END_CARRY * 0.5
+				_start_air_attack(pressed_strength)
 				_air_step()
 				return
 		var n: int = AS_FRAMES[_sp_strength]
 		if _sp_t <= n:
-			var v: Vector2 = AS_VEL[_sp_strength]
-			_sp_vel = Vector2(v.x * facing, v.y)
-			if _sp_strength == &"heavy" and foe != null and foe.is_airborne():
-				# H: curves toward an airborne opponent's chest.
-				var to: Vector2 = (foe.position + Vector2(0, -120)) - (position + Vector2(0, -120))
-				if to.length() > 1.0:
-					_sp_vel = _sp_vel.lerp(to.normalized() * AS_HOME_SPEED, 0.35)
+			if _sp_t == 1:
+				var v: Vector2 = AS_VEL[_sp_strength]
+				_sp_vel = Vector2(v.x * facing, v.y)
+			if _sp_strength == &"heavy" and foe != null:
+				# H: steers toward the opponent's body every frame (until he has passed them).
+				var to: Vector2 = (foe.position + Vector2(0, -110)) - (position + Vector2(0, -110))
+				if to.length() > 20.0 and signf(to.x) == facing:
+					_sp_vel = _sp_vel.lerp(to.normalized() * AS_HOME_SPEED, AS_HOME_TURN)
+					_sp_vel = _sp_vel.normalized() * AS_HOME_SPEED
 			position.x = clampf(position.x + _sp_vel.x, left_limit, right_limit)
 			position.y += _sp_vel.y
 			# A hit window every AS_HIT_EVERY frames, each for 2 frames, up to AS_HITS.
@@ -1837,10 +1880,14 @@ func _sp_step(pressed_strength: StringName) -> void:
 				attack_hit = false  # a new hit
 			_sp_open = in_w
 			_sp_show(&"attack_as", (_sp_t / 2) % 11)
-		elif _sp_t <= n + AS_RECOVERY and _sp_hit:
-			_sp_open = false  # a moment's hang after it connected
 		else:
-			_end_air_special(_sp_hit)
+			# The roll is over: its momentum carries him on forward while he is sent toward the ground.
+			var hit_ := _sp_hit
+			_end_air_special(hit_)
+			_vx = AS_END_CARRY
+			_vy = AS_END_DROP
+			_fast_fall = true
+			_sp_post = _sp_strength if hit_ else &""
 			_air_step()
 			return
 		if position.y >= FLOOR_Y:
@@ -1850,13 +1897,16 @@ func _sp_step(pressed_strength: StringName) -> void:
 	# Aerial Finish: he hangs in the air through it.
 	_sp_open = false
 	var t := _sp_t
-	for k in AF_SLASH_AT.size():
-		var at: int = AF_SLASH_AT[k]
+	var slashes: Array = AF_SLASHES[_sp_strength]
+	var slash_end: int = slashes[-1] + 6
+	for k in slashes.size():
+		var at: int = slashes[k]
 		if t == at:
 			attack_hit = false
 		if t >= at and t < at + AF_SLASH_OPEN:
 			_sp_open = true
-	if t < AF_L_END:
+	if t < slash_end:
+		position.x = clampf(position.x + AF_DRIFT * facing, left_limit, right_limit)  # keeping close to them
 		var cyc := (t - 1) % 6
 		_sp_show(&"attack_af", mini(cyc / 2, 2))
 		return
@@ -1866,7 +1916,7 @@ func _sp_step(pressed_strength: StringName) -> void:
 		return
 	var ender: StringName = &"attack_af_m" if _sp_strength == &"medium" else &"attack_af_h"
 	var holds: Array = ANIMATIONS[ender][2]
-	var et := t - AF_L_END
+	var et := t - slash_end
 	if et == 0:
 		attack_hit = false
 	var d_e := _step_of(et, holds)
@@ -2038,7 +2088,7 @@ func hit_info() -> Dictionary:
 		var a_h: Dictionary = AIR_HITS[anim].duplicate()
 		a_h["launch"] = false
 		if anim == &"attack_as":
-			a_h["carry_vx"] = _sp_vel.x  # world px / frame: they travel with him
+			a_h["carry_vx"] = _sp_vel.x * AS_CARRY  # world px / frame: they travel with him (a little slower)
 		return a_h
 	if QR_HITS.has(anim):
 		var h: Dictionary = QR_HITS[anim].duplicate()
