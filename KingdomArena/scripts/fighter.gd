@@ -482,10 +482,11 @@ const AIR_SPECIAL_ANIMS := [&"attack_as", &"attack_af", &"attack_af_m", &"attack
 ## Stand-in hit areas (px from his feet, facing right) while the hit window is open - the stand-in drawings have none.
 const AIR_SPECIAL_HITBOX := {&"attack_as": Rect2(-70, -230, 210, 200), &"attack_af": Rect2(-150, -290, 340, 300),
 	&"attack_af_m": Rect2(0, -250, 230, 220), &"attack_af_h": Rect2(0, -270, 230, 290)}
-const AIR_HITS := {&"attack_as": {"strength": &"light", "damage": 150, "freeze": 4, "level": &"overhead"},
-	&"attack_af": {"strength": &"light", "damage": 200, "freeze": 5, "float": true, "level": &"overhead"},
-	&"attack_af_m": {"strength": &"heavy", "damage": 500, "side": true, "level": &"overhead"},
-	&"attack_af_h": {"strength": &"heavy", "damage": 700, "spike": true, "level": &"overhead"}}
+## Level mid (Kvon, December 3: "Neither move should hit overhead") - blocked standing or crouching.
+const AIR_HITS := {&"attack_as": {"strength": &"light", "damage": 150, "freeze": 4, "level": &"mid"},
+	&"attack_af": {"strength": &"light", "damage": 200, "freeze": 5, "float": true, "level": &"mid"},
+	&"attack_af_m": {"strength": &"heavy", "damage": 500, "side": true, "level": &"mid"},
+	&"attack_af_h": {"strength": &"heavy", "damage": 700, "spike": true, "level": &"mid"}}
 
 const BOXES_HIT_TABLE := preload("res://scripts/sora_boxes.gd").HIT
 
