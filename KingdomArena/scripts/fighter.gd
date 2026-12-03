@@ -449,7 +449,7 @@ void fragment() {
 }
 """
 
-## Aerial Spiral (Kvon, December 3; KH2's Aerial Spiral - design/references/Air_Spiral.mp4): quarter circle forward +
+## Aerial Spiral (Kvon, December 3; KH2's Aerial Spiral - design/references/Air_Spiral.mp4): quarter circle back +
 ## L / M / H in the air, from neutral or as a cancel from a jumping attack that hit. A forward-rolling buzzsaw: no
 ## gravity while it rolls, AS_FRAMES frames at AS_VEL (px / frame, x forward, y down) - L short and flat, M longer
 ## and angled up, H homing on an airborne opponent at AS_HOME_SPEED. A hit window opens every AS_HIT_EVERY frames
@@ -465,8 +465,8 @@ const AS_HIT_EVERY := 4
 const AS_HITS := 4
 const AS_POP := 4.0
 const AS_RECOVERY := 6
-## Aerial Finish (Kvon, December 3; KH2's Aerial Finish - design/references/Aerial_FInish.gif): quarter circle back
-## (down, down-back, back) + L / M / H in the air, from neutral or as a cancel from a jumping attack / Aerial Spiral that
+## Aerial Finish (Kvon, December 3; KH2's Aerial Finish - design/references/Aerial_FInish.gif): quarter circle forward
+## (down, down-forward, forward) + L / M / H in the air, from neutral or as a cancel from a jumping attack / Aerial Spiral that
 ## hit. He hangs in the air for three circular slashes (hit windows at AF_SLASH_AT, each AF_SLASH_OPEN frames) that keep
 ## the opponent floating; Kvon picked "button picks the ending": L ends there (AF_L_END, then he falls under control -
 ## they are still in the air to keep comboing), M adds a side slash knocking them toward the wall, H the diagonal
@@ -933,13 +933,14 @@ func step(inp: Dictionary) -> void:
 		if _sp_kind != &"":
 			_sp_step(pressed_strength)
 			return
-		# Aerial Spiral (quarter circle forward) / Aerial Finish (quarter circle back) + a button: from neutral in the
-		# air or cancelling a jumping attack that hit; once per jump each.
+		# Aerial Spiral (quarter circle back) / Aerial Finish (quarter circle forward) + a button (Kvon, December 3:
+		# "Switch the inputs for the abilities" - they were the other way round): from neutral in the air or cancelling a
+		# jumping attack that hit; once per jump each.
 		if pressed_strength != &"" and _dash_tick < 0 and (not air_attacking or attack_hit):
-			if not _af_used and _motion_done(2, 1, 4):
+			if not _af_used and _motion_done(2, 3, 6):
 				_start_air_special(&"finish", pressed_strength)
 				return
-			if not _as_used and _motion_done(2, 3, 6):
+			if not _as_used and _motion_done(2, 1, 4):
 				_start_air_special(&"spiral", pressed_strength)
 				return
 		# Air grab (Kvon): Medium + Heavy in the air, the same input and buffer as the ground grab; a Jumping Medium /
@@ -1800,11 +1801,11 @@ func _sp_step(pressed_strength: StringName) -> void:
 	if _sp_kind == &"spiral":
 		# Cancels once it has hit: L / M into Aerial Finish only; H also into a jumping attack.
 		if _sp_hit and pressed_strength != &"":
-			if not _af_used and _motion_done(2, 1, 4):
+			if not _af_used and _motion_done(2, 3, 6):
 				_sp_kind = &""
 				_start_air_special(&"finish", pressed_strength)
 				return
-			if _sp_strength == &"heavy" and not _motion_done(2, 3, 6):
+			if _sp_strength == &"heavy" and not _motion_done(2, 1, 4):
 				_sp_kind = &""
 				_sp_open = false
 				_vy = 0.0
