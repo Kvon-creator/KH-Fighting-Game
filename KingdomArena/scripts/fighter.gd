@@ -504,6 +504,12 @@ const BOUNCE_FRAMES := 5   # slammed on the floor this long before bouncing up
 const BOUNCE_SPEED := 14.0  # upward speed of the bounce (LAUNCH_GRAVITY: ~165 px high)
 const BOUNCE_VX := 1.0
 
+## Game rule (Kvon, December 3): "the minimum amount of frames required to cancel a jump into another ability or move
+## should be higher" - after leaving the ground he must be airborne AIR_ACT_MIN frames before any air move (jumping
+## attacks, aerial specials, air grab, air dash, double jump; Kvon: everything). Was 1. Presses during the wait stay
+## in the input buffer and come out when it ends.
+const AIR_ACT_MIN := 6
+
 const INPUT_BUFFER := 5
 ## Attack buttons (Light / Medium / Heavy) keep a press longer (Kvon, November 17: "I was struggling to cancel S.H into
 ## C.H. Increase the input buffering window"): a cancel pressed during the swing, before it connects, still comes out.
@@ -575,6 +581,7 @@ var _vy := 0.0
 var _vx := 0.0  # sideways speed in the air, relative to facing (+ = forward)
 var _air_input := 0.0
 var _takeoff_vx := 0.0
+var _air_t := 99  # game frames airborne since leaving the ground (AIR_ACT_MIN)
 var _jump2_used := false
 var _spin_tick := -1
 var _air_atk_tick := -1
@@ -950,6 +957,10 @@ func step(inp: Dictionary) -> void:
 		if grab_t >= 0:
 			_air_step()  # the air grab plays out (no other moves during it)
 			return
+		_air_t += 1
+		if _air_t < AIR_ACT_MIN:
+			_air_step()  # just off the ground: no air moves yet (their presses wait in the buffer)
+			return
 		if _air_lock:
 			_air_step()  # a missed Aerial Spiral: he just falls until he lands
 			return
@@ -1144,6 +1155,7 @@ func step(inp: Dictionary) -> void:
 			_jump2_used = false
 			_spin_tick = -1
 			_dash_used = false
+			_air_t = 0
 			_as_used = false
 			_af_used = false
 			_dash_tick = -1
