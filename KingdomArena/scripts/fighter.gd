@@ -252,11 +252,19 @@ const ANIMATIONS := {
 	&"attack_qr_h2": ["res://assets/sora/attack_qr_h2_384/", "sora_attack_qr_h2_", [3, 2, 3, 4], [0.0, 30.0, 30.0, 20.0]],
 	# Root motion: forward through the flips, and (Kvon: "move forward a little bit when pulling off the overhead slash")
 	# on through the wind-up, the swing and the slam.
+	# Aerial Spiral / Aerial Finish (Kvon, December 3) - STAND-IN drawings until their own are made: the double jump's
+	# spin for the buzzsaw, the Quick Run Medium's sweep / hit / follow-through for the circular slashes, the Jumping
+	# Medium and Heavy for the side slash and the diagonal finisher. Their hits use AIR_SPECIAL_HITBOX, not the drawings.
+	&"attack_as": ["res://assets/sora/jump_spin_384/", "sora_jump_spin_", [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], []],
+	&"attack_af": ["res://assets/sora/attack_qr_m_384/", "sora_attack_qr_m_", [2, 2, 2], [], [2, 3, 4]],
+	&"attack_af_m": ["res://assets/sora/attack_jmedium_384/", "sora_attack_jmedium_", [2, 3, 3, 3, 3, 4, 5], []],
+	&"attack_af_h": ["res://assets/sora/attack_jheavy_384/", "sora_attack_jheavy_", [2, 4, 4, 3, 5, 3, 3], []],
 	&"attack_qr_h3": ["res://assets/sora/attack_qr_h3_384/", "sora_attack_qr_h3_", [2, 2, 2, 3, 2, 2, 4, 5, 6],
 		[20.0, 20.0, 20.0, 12.0, 12.0, 12.0, 12.0, 0.0, 0.0]],
 }
 
 ## Animations that borrow another's drawings -> that animation (for DRAW_SHIFT, TALL_FEET and the smears).
+## (The aerial specials' stand-ins are listed in AIR_SPECIAL_ANIMS instead: their drawings carry no hitboxes.)
 const STAND_IN := {&"attack_qr_h1": &"attack_qr_m"}
 
 ## Drawings drawn shifted LEFT inside their frame so a long reach fits (the Standing Medium's full extension);
@@ -441,6 +449,46 @@ void fragment() {
 }
 """
 
+## Aerial Spiral (Kvon, December 3; KH2's Aerial Spiral - design/references/Air_Spiral.mp4): quarter circle forward +
+## L / M / H in the air, from neutral or as a cancel from a jumping attack that hit. A forward-rolling buzzsaw: no
+## gravity while it rolls, AS_FRAMES frames at AS_VEL (px / frame, x forward, y down) - L short and flat, M longer
+## and angled up, H homing on an airborne opponent at AS_HOME_SPEED. A hit window opens every AS_HIT_EVERY frames
+## (up to AS_HITS hits); each hit pops the opponent up a little and carries them along at Sora's speed. On a hit it
+## ends in AS_RECOVERY frames of hang, then he falls under control. A miss: he falls with no actions until he lands.
+## Chains (Kvon: "the L and M versions of spiral [are] chainable into other aerial specials and the H version can chain
+## into normal aerials and special aerial attacks"): once it has hit, L / M cancel only into Aerial Finish; H also
+## into a jumping attack. Once per jump.
+const AS_FRAMES := {&"light": 14, &"medium": 18, &"heavy": 20}
+const AS_VEL := {&"light": Vector2(13.0, 0.0), &"medium": Vector2(12.0, -4.0), &"heavy": Vector2(12.0, -2.0)}
+const AS_HOME_SPEED := 14.0
+const AS_HIT_EVERY := 4
+const AS_HITS := 4
+const AS_POP := 4.0
+const AS_RECOVERY := 6
+## Aerial Finish (Kvon, December 3; KH2's Aerial Finish - design/references/Aerial_FInish.gif): quarter circle back
+## (down, down-back, back) + L / M / H in the air, from neutral or as a cancel from a jumping attack / Aerial Spiral that
+## hit. He hangs in the air for three circular slashes (hit windows at AF_SLASH_AT, each AF_SLASH_OPEN frames) that keep
+## the opponent floating; Kvon picked "button picks the ending": L ends there (AF_L_END, then he falls under control -
+## they are still in the air to keep comboing), M adds a side slash knocking them toward the wall, H the diagonal
+## finisher (hard knockdown, down and away). Once per jump.
+const AF_SLASH_AT := [4, 10, 16]
+const AF_SLASH_OPEN := 3
+const AF_L_END := 22
+const AF_ENDER_OPEN := [5, 8]   # frames into the ender drawing sequence its hit window spans
+const AF_FLOAT_V := 3.0
+const AF_FLOAT_G := 0.22        # the floating opponent's gravity between the slashes
+const HARD_LIE := 25            # extra frames on the floor after the H finisher's hard knockdown
+const AIR_SPECIAL_ANIMS := [&"attack_as", &"attack_af", &"attack_af_m", &"attack_af_h"]
+## Stand-in hit areas (px from his feet, facing right) while the hit window is open - the stand-in drawings have none.
+const AIR_SPECIAL_HITBOX := {&"attack_as": Rect2(-70, -230, 210, 200), &"attack_af": Rect2(-150, -290, 340, 300),
+	&"attack_af_m": Rect2(0, -250, 230, 220), &"attack_af_h": Rect2(0, -270, 230, 290)}
+const AIR_HITS := {&"attack_as": {"strength": &"light", "damage": 150, "freeze": 4, "level": &"overhead"},
+	&"attack_af": {"strength": &"light", "damage": 200, "freeze": 5, "float": true, "level": &"overhead"},
+	&"attack_af_m": {"strength": &"heavy", "damage": 500, "side": true, "level": &"overhead"},
+	&"attack_af_h": {"strength": &"heavy", "damage": 700, "spike": true, "level": &"overhead"}}
+
+const BOXES_HIT_TABLE := preload("res://scripts/sora_boxes.gd").HIT
+
 const BOUNCE_FRAMES := 5   # slammed on the floor this long before bouncing up
 const BOUNCE_SPEED := 14.0  # upward speed of the bounce (LAUNCH_GRAVITY: ~165 px high)
 const BOUNCE_VX := 1.0
@@ -558,6 +606,17 @@ var _qr_slide := 0.0
 var _qr_spin_t := 0
 var _glide_step := 0.0  # the ground dash's root motion per game frame for the current drawing
 var _glide_left := 0     # game frames of it still to move
+var _sp_kind := &""       # air special now: &"spiral" / &"finish" / &""
+var _sp_strength := &""
+var _sp_t := 0
+var _sp_open := false     # its hit window is open (AIR_SPECIAL_HITBOX)
+var _sp_hit := false      # it has hit at least once (cancels open up)
+var _sp_hits := 0
+var _sp_vel := Vector2.ZERO  # the spiral's world velocity this frame
+var _as_used := false
+var _af_used := false
+var _air_lock := false    # a missed Aerial Spiral: no actions until he lands
+var _hard_down := false
 var _qr_air := false  # risen off the floor by the Heavy's hit 2
 var _qr_vy := 0.0
 var _bounce_vx := 0.0
@@ -657,6 +716,10 @@ func reset(start_x: float, face: float) -> void:
 	_air = false
 	_vx = 0.0
 	_vy = 0.0
+	_sp_kind = &""
+	_sp_open = false
+	_air_lock = false
+	_hard_down = false
 	_dash_tick = -1
 	_spin_tick = -1
 	_air_atk_tick = -1
@@ -711,7 +774,7 @@ func set_facing(face: float) -> void:
 ## back-dash, glide or jump start (Kvon, November 6: also in the air; mid-move he turns once it ends).
 func face_toward(dir: float) -> void:
 	if dir == facing or state != &"control" or _bd_tick >= 0 or _dash_tick >= 0 or _air_atk_tick >= 0 or grab_t >= 0 \
-			or _qr_tick >= 0:
+			or _qr_tick >= 0 or _sp_kind != &"":
 		return
 	var anim := String(sprite.animation)
 	if anim.begins_with("attack_") or sprite.animation in GLIDE_ANIMS or sprite.animation == &"jump_start":
@@ -785,7 +848,9 @@ func step(inp: Dictionary) -> void:
 	_down_held = inp.get("down", false)
 	_jump_held = inp.get("up", false)
 	var fw: bool = inp.get("forward", false) and not inp.get("back", false)
-	_dir_hist.append([_tick, (3 if fw else 2) if _down_held else (6 if fw else 0)])
+	var bk: bool = inp.get("back", false) and not inp.get("forward", false)
+	# Numpad notation: 2 down, 3 down-forward, 6 forward, 1 down-back, 4 back, 0 other.
+	_dir_hist.append([_tick, ((3 if fw else (1 if bk else 2)) if _down_held else (6 if fw else (4 if bk else 0)))])
 	if _dir_hist.size() > QCF_WINDOW + QCF_PRESS + 2:
 		_dir_hist.pop_front()
 	if state == &"held":
@@ -862,6 +927,21 @@ func step(inp: Dictionary) -> void:
 		if grab_t >= 0:
 			_air_step()  # the air grab plays out (no other moves during it)
 			return
+		if _air_lock:
+			_air_step()  # a missed Aerial Spiral: he just falls until he lands
+			return
+		if _sp_kind != &"":
+			_sp_step(pressed_strength)
+			return
+		# Aerial Spiral (quarter circle forward) / Aerial Finish (quarter circle back) + a button: from neutral in the
+		# air or cancelling a jumping attack that hit; once per jump each.
+		if pressed_strength != &"" and _dash_tick < 0 and (not air_attacking or attack_hit):
+			if not _af_used and _motion_done(2, 1, 4):
+				_start_air_special(&"finish", pressed_strength)
+				return
+			if not _as_used and _motion_done(2, 3, 6):
+				_start_air_special(&"spiral", pressed_strength)
+				return
 		# Air grab (Kvon): Medium + Heavy in the air, the same input and buffer as the ground grab; a Jumping Medium /
 		# Heavy that the first press started a frame ago is turned into the grab.
 		var a_buf: bool = _tick - int(_press_at.get("medium", -1000)) <= GRAB_BUFFER \
@@ -1029,6 +1109,8 @@ func step(inp: Dictionary) -> void:
 			_jump2_used = false
 			_spin_tick = -1
 			_dash_used = false
+			_as_used = false
+			_af_used = false
 			_dash_tick = -1
 			_after_dash = false
 			_dash_back = false
@@ -1288,6 +1370,9 @@ func _dash_cancellable() -> bool:
 func _land() -> void:
 	position.y = FLOOR_Y
 	_air = false
+	_air_lock = false
+	_sp_kind = &""
+	_sp_open = false
 	if grab_air:
 		grab_t = -1  # landing ends an air grab's reach, miss or follow-through
 		grab_part = &""
@@ -1384,6 +1469,13 @@ func show_anim(anim: StringName, drawing: int = 0) -> void:
 ## drawing's own frame pixels, so they get the sprite's offset, mirrored when he faces left.
 func boxes(table: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	if sprite.animation in AIR_SPECIAL_ANIMS and is_same(table, BOXES_HIT_TABLE):
+		if _sp_open:
+			var r: Rect2 = AIR_SPECIAL_HITBOX[sprite.animation]
+			if facing < 0.0:
+				r.position.x = -(r.position.x + r.size.x)
+			out.append(Rect2(position + r.position, r.size))
+		return out
 	var path := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).resource_path
 	var key := path.get_base_dir().get_file() + "/" + path.get_file()
 	if not table.has(key):
@@ -1461,6 +1553,19 @@ func take_hit(strength: StringName, level: StringName, launch: bool, away: float
 		# Knocked out: thrown down and stays down.
 		ko = true
 		_start_hurt_air(-KNOCK_SPEED * 0.8, KNOCK_VX * away, HURT_GRAVITY)
+	elif info.has("carry_vx") and (was_air or state in [&"hurt_air", &"bounce", &"slam"]):
+		# Aerial Spiral: popped up a little and carried along at Sora's speed.
+		_start_hurt_air(-AS_POP, float(info["carry_vx"]), LAUNCH_GRAVITY)
+	elif info.get("float", false) and (was_air or state in [&"hurt_air", &"bounce", &"slam"]):
+		# Aerial Finish's circular slashes: held floating in front of him.
+		_start_hurt_air(-AF_FLOAT_V, 0.0, AF_FLOAT_G)
+	elif info.get("side", false):
+		# Aerial Finish M: knocked away toward the wall.
+		_start_hurt_air(-6.0, 13.0 * away, HURT_GRAVITY)
+	elif info.get("spike", false):
+		# Aerial Finish H: down and away, a hard knockdown (longer on the floor).
+		_start_hurt_air(9.0, 5.0 * away, HURT_GRAVITY)
+		_hard_down = true
 	elif info.get("lift", false):
 		# The Quick Run Heavy's rising slash: carried up with Sora (his gravity), launched a little faster so they float
 		# above him.
@@ -1480,7 +1585,7 @@ func take_hit(strength: StringName, level: StringName, launch: bool, away: float
 		_bounce_vx = BOUNCE_VX * away
 		position.y = FLOOR_Y
 		show_anim(&"hurt_down", 0)
-	elif launch or state in [&"hurt_air", &"bounce", &"slam"] or was_air:
+	elif launch or state in [&"hurt_air", &"bounce", &"slam"] or was_air:  # (other hits in the air: a juggle)
 		# The launcher sends him flying; any hit while airborne pops him up again (a juggle) - less each hit.
 		_start_hurt_air(-(LAUNCH_SPEED if launch else JUGGLE_SPEED) * decay, LAUNCH_VX * away, LAUNCH_GRAVITY)
 	else:
@@ -1509,6 +1614,9 @@ func _end_moves() -> void:
 	_qr_tick = -1
 	_qr_phase = &""
 	_qr_air = false
+	_sp_kind = &""
+	_sp_open = false
+	_air_lock = false
 	_press_at.clear()
 	_pending.clear()
 	_after_dash = false
@@ -1596,7 +1704,7 @@ func _hurt_step() -> void:
 			_htick += 1
 			if sprite.animation == &"hurt_down":
 				var holds_d: Array = ANIMATIONS[&"hurt_down"][2]
-				if _htick >= 13 + LIE_FRAMES and not ko:
+				if _htick >= 13 + LIE_FRAMES + (HARD_LIE if _hard_down else 0) and not ko:
 					show_anim(&"hurt_getup", 0)
 				else:
 					var step_d := mini(_step_of(_htick, holds_d), holds_d.size() - 1)
@@ -1615,6 +1723,7 @@ func _hurt_step() -> void:
 ## Back in control: standing, or crouching if down is held (or the dummy's crouching-guard mode).
 func _recover() -> void:
 	state = &"control"
+	_hard_down = false
 	combo_hits = 0
 	_air = false
 	show_anim(&"crouch_hold" if _down_held or guard_mode == &"crouch" else &"idle")
@@ -1622,6 +1731,151 @@ func _recover() -> void:
 
 ## The quarter circle forward was just finished: down, then down-forward, then forward (in that order, the whole
 ## motion within QCF_WINDOW frames), forward reached at most QCF_PRESS frames ago.
+## A three-step motion was just finished (numpad directions: 2 3 6 = quarter circle forward, 2 1 4 = back): a, b,
+## c in order, the whole motion within QCF_WINDOW frames, c reached at most QCF_PRESS frames ago.
+func _motion_done(a: int, b: int, c: int) -> bool:
+	var stage := c
+	var t_end := -1000
+	for k in range(_dir_hist.size() - 1, -1, -1):
+		var t: int = _dir_hist[k][0]
+		var d: int = _dir_hist[k][1]
+		if stage == c:
+			if d == c:
+				t_end = t
+				stage = b
+			elif _tick - t > QCF_PRESS:
+				return false
+		elif stage == b and d == b:
+			stage = a
+		elif stage == a and d == a:
+			return t_end - t <= QCF_WINDOW
+	return false
+
+
+func _start_air_special(kind: StringName, strength: StringName) -> void:
+	_air_atk_tick = -1
+	_spin_tick = -1
+	_dash_tick = -1
+	_hold_vx = false
+	_fast_fall = false
+	_sp_kind = kind
+	_sp_strength = strength
+	_sp_t = 0
+	_sp_open = false
+	_sp_hit = false
+	_sp_hits = 0
+	if kind == &"spiral":
+		_as_used = true
+	else:
+		_af_used = true
+	_dir_hist.clear()  # one motion, one special
+	_use(["light", "medium", "heavy"])
+	if trace_tag != "":
+		print(trace_tag, " AIR_SPECIAL ", _tick, " ", kind, " ", strength)
+	show_anim(&"attack_as" if kind == &"spiral" else &"attack_af")
+
+
+## Shows an air special's drawing without restarting its hit (show_anim clears attack_hit on a drawing 0).
+func _sp_show(anim: StringName, drawing: int) -> void:
+	if sprite.animation == anim and sprite.frame == drawing:
+		return
+	var hit_was := attack_hit
+	show_anim(anim, drawing)
+	attack_hit = hit_was
+
+
+func _end_air_special(fall_free := true) -> void:
+	_sp_kind = &""
+	_sp_open = false
+	_vy = 0.0
+	_vx = 3.0 if fall_free else 0.0
+	_air_lock = not fall_free
+
+
+## One game frame of an air special. pressed_strength: the attack button pressed now (for the Spiral's cancels).
+func _sp_step(pressed_strength: StringName) -> void:
+	_sp_t += 1
+	if attack_hit and _sp_open:
+		_sp_hit = true
+	if _sp_kind == &"spiral":
+		# Cancels once it has hit: L / M into Aerial Finish only; H also into a jumping attack.
+		if _sp_hit and pressed_strength != &"":
+			if not _af_used and _motion_done(2, 1, 4):
+				_sp_kind = &""
+				_start_air_special(&"finish", pressed_strength)
+				return
+			if _sp_strength == &"heavy" and not _motion_done(2, 3, 6):
+				_sp_kind = &""
+				_sp_open = false
+				_vy = 0.0
+				_vx = 3.0
+				_air_atk_anim = StringName("attack_j" + pressed_strength)
+				_air_atk_tick = 0
+				_use(["light", "medium", "heavy"])
+				attack_hit = false
+				attack_guarded = false
+				fast_fall_hit = false
+				_air_step()
+				return
+		var n: int = AS_FRAMES[_sp_strength]
+		if _sp_t <= n:
+			var v: Vector2 = AS_VEL[_sp_strength]
+			_sp_vel = Vector2(v.x * facing, v.y)
+			if _sp_strength == &"heavy" and foe != null and foe.is_airborne():
+				# H: curves toward an airborne opponent's chest.
+				var to: Vector2 = (foe.position + Vector2(0, -120)) - (position + Vector2(0, -120))
+				if to.length() > 1.0:
+					_sp_vel = _sp_vel.lerp(to.normalized() * AS_HOME_SPEED, 0.35)
+			position.x = clampf(position.x + _sp_vel.x, left_limit, right_limit)
+			position.y += _sp_vel.y
+			# A hit window every AS_HIT_EVERY frames, each for 2 frames, up to AS_HITS.
+			var w: int = (_sp_t - 2) / AS_HIT_EVERY
+			var in_w: bool = _sp_t >= 2 and (_sp_t - 2) % AS_HIT_EVERY < 2 and w < AS_HITS
+			if in_w and (_sp_t - 2) % AS_HIT_EVERY == 0:
+				attack_hit = false  # a new hit
+			_sp_open = in_w
+			_sp_show(&"attack_as", (_sp_t / 2) % 11)
+		elif _sp_t <= n + AS_RECOVERY and _sp_hit:
+			_sp_open = false  # a moment's hang after it connected
+		else:
+			_end_air_special(_sp_hit)
+			_air_step()
+			return
+		if position.y >= FLOOR_Y:
+			_land()
+			show_anim(&"jump_land")
+		return
+	# Aerial Finish: he hangs in the air through it.
+	_sp_open = false
+	var t := _sp_t
+	for k in AF_SLASH_AT.size():
+		var at: int = AF_SLASH_AT[k]
+		if t == at:
+			attack_hit = false
+		if t >= at and t < at + AF_SLASH_OPEN:
+			_sp_open = true
+	if t < AF_L_END:
+		var cyc := (t - 1) % 6
+		_sp_show(&"attack_af", mini(cyc / 2, 2))
+		return
+	if _sp_strength == &"light":
+		_end_air_special()
+		_air_step()
+		return
+	var ender: StringName = &"attack_af_m" if _sp_strength == &"medium" else &"attack_af_h"
+	var holds: Array = ANIMATIONS[ender][2]
+	var et := t - AF_L_END
+	if et == 0:
+		attack_hit = false
+	var d_e := _step_of(et, holds)
+	if d_e >= holds.size():
+		_end_air_special()
+		_air_step()
+		return
+	_sp_open = et >= AF_ENDER_OPEN[0] and et <= AF_ENDER_OPEN[1]
+	_sp_show(ender, d_e)
+
+
 func _qcf_done() -> bool:
 	var stage := 6
 	var t_forward := -1000
@@ -1778,6 +2032,12 @@ func _end_quick_run() -> void:
 ## launch, and for the Quick Run follow-ups the damage / push / bounce overrides (QR_HITS).
 func hit_info() -> Dictionary:
 	var anim := sprite.animation
+	if AIR_HITS.has(anim):
+		var a_h: Dictionary = AIR_HITS[anim].duplicate()
+		a_h["launch"] = false
+		if anim == &"attack_as":
+			a_h["carry_vx"] = _sp_vel.x  # world px / frame: they travel with him
+		return a_h
 	if QR_HITS.has(anim):
 		var h: Dictionary = QR_HITS[anim].duplicate()
 		h["level"] = &"mid"

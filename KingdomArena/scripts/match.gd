@@ -182,7 +182,7 @@ func _ready() -> void:
 func _parse_demo(prefix: String) -> Dictionary:
 	var d := {"walk": -1, "back": -1, "crouch": -1, "crouch_from": 1, "glide": -1, "jump": -1, "jump_hold": -1,
 		"jump2": -1, "dash": -1, "bdash": -1, "hit": -1, "knock": -1, "light": [], "medium": [], "heavy": [], "r1": [],
-		"grab": [], "qcf": []}
+		"grab": [], "qcf": [], "qcb": []}
 	var names := {"walk-demo-ticks": "walk", "back-demo-ticks": "back", "crouch-demo-ticks": "crouch",
 		"crouch-demo-from": "crouch_from", "glide-demo-ticks": "glide", "jump-demo-at": "jump",
 		"jump-hold-to": "jump_hold", "jump2-demo-at": "jump2", "dash-demo-at": "dash", "bdash-demo-at": "bdash",
@@ -196,7 +196,7 @@ func _parse_demo(prefix: String) -> Dictionary:
 		for n: String in names:
 			if rest.begins_with(n + "="):
 				d[names[n]] = int(rest.trim_prefix(n + "="))
-		for k in ["light", "medium", "heavy", "r1", "grab", "qcf"]:
+		for k in ["light", "medium", "heavy", "r1", "grab", "qcf", "qcb"]:
 			if rest.begins_with(k + "-demo-at="):
 				for v in rest.trim_prefix(k + "-demo-at=").split(","):
 					d[k].append(int(v))
@@ -322,6 +322,12 @@ func _input_for(i: int) -> Dictionary:
 		if t >= q - 4 and t <= q:
 			inp["forward"] = true
 			inp["back"] = false
+	for q: int in d["qcb"]:  # a quarter circle back ending on frame q
+		if t >= q - 6 and t <= q - 3:
+			inp["down"] = true
+		if t >= q - 4 and t <= q:
+			inp["back"] = true
+			inp["forward"] = false
 	if t in d["r1"]:
 		inp["dash"] = true  # the dash button (R1)
 	if t in d["grab"]:
@@ -413,7 +419,7 @@ func _hits() -> void:
 		# Fast fall (Kvon): a jumping attack makes him drop fast after touching an opponent on the ground; against a
 		# juggled opponent only the Jumping Heavy does. Checked before the hit, which may launch him.
 		a.fast_fall_hit = not d.is_airborne() or (d.state == &"hurt_air" and attack == "attack_jheavy")
-		_freeze = maxi(_freeze, Fighter.HIT_FREEZE[strength])
+		_freeze = maxi(_freeze, int(info.get("freeze", Fighter.HIT_FREEZE[strength])))
 		var guarded := d.take_hit(strength, level, info["launch"], away, info)
 		a.attack_guarded = guarded  # a guarded ground attack can still chain, but not jump cancel
 		_add_fx(&"barrier" if guarded else &"spark", h["contact"], -away)
