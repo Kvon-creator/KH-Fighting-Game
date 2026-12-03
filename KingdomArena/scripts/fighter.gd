@@ -326,6 +326,14 @@ const PUSH_SLOW := 0.82
 ## little; it drifts away from the attacker, then lands into the knockdown (lie down, get up), untouchable until it
 ## stands. A fighter hit out of a jump is knocked down the same way.
 const LAUNCH_SPEED := 17.2
+## The Down Heavy (crouching Heavy) launch (Kvon, December 3: "increase the hitstun for down heavy to account for the
+## increased minimum frame count for jump attacks" - AIR_ACT_MIN 1 -> 6): same height (~250 px) but 6 frames longer in
+## the air (~64 frames, was ~58): a slower launch under lighter gravity. Juggles / bounces keep LAUNCH_GRAVITY.
+const DH_AIRTIME_ADD := 6.0
+const DH_LAUNCH_TIME := 2.0 * LAUNCH_SPEED / LAUNCH_GRAVITY + DH_AIRTIME_ADD
+const DH_LAUNCH_HEIGHT := LAUNCH_SPEED * LAUNCH_SPEED / (2.0 * LAUNCH_GRAVITY)
+const DH_LAUNCH_SPEED := 4.0 * DH_LAUNCH_HEIGHT / DH_LAUNCH_TIME
+const DH_LAUNCH_GRAVITY := 2.0 * DH_LAUNCH_SPEED / DH_LAUNCH_TIME
 const JUGGLE_SPEED := 7.0
 const LAUNCH_VX := 1.5
 ## Ground grab (Kvon, November 10-11): Medium + Heavy on the ground. Game frames per drawing; the drawing whose last
@@ -1635,7 +1643,10 @@ func take_hit(strength: StringName, level: StringName, launch: bool, away: float
 		show_anim(&"hurt_down", 0)
 	elif launch or state in [&"hurt_air", &"bounce", &"slam"] or was_air:  # (other hits in the air: a juggle)
 		# The launcher sends him flying; any hit while airborne pops him up again (a juggle) - less each hit.
-		_start_hurt_air(-(LAUNCH_SPEED if launch else JUGGLE_SPEED) * decay, LAUNCH_VX * away, LAUNCH_GRAVITY)
+		if launch:
+			_start_hurt_air(-DH_LAUNCH_SPEED * decay, LAUNCH_VX * away, DH_LAUNCH_GRAVITY)
+		else:
+			_start_hurt_air(-JUGGLE_SPEED * decay, LAUNCH_VX * away, LAUNCH_GRAVITY)
 	else:
 		state = &"stun"
 		_stun = maxi(1, roundi(int(info.get("stun", HITSTUN[strength])) * decay))
