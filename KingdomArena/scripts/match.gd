@@ -356,25 +356,26 @@ func _dummy_input(f: Fighter) -> Dictionary:
 	return inp
 
 
-## The first connected controller (Kvon, November 6: a DualSense for player 1): D-pad or left stick moves
-## (up = jump, down = crouch), Square / Triangle / Circle = light / medium / heavy, R1 = dash. No controller = all false.
+## Player 1's controller (Kvon, November 6: a DualSense): D-pad or left stick moves (up = jump, down = crouch),
+## Square / Triangle / Circle = light / medium / heavy, R1 = dash. No controller = all false.
+## Every connected controller is read and combined (Kvon, December 8: "the controller doesn't always work when playing
+## the game in my browser"): it used to read only the first device in Godot's list, and browsers don't always put the
+## DualSense first - some list one controller twice (e.g. over Bluetooth), keep an empty slot after a reconnect, or count
+## another device as a gamepad. (No input map is involved: the project has none; the game reads the pads directly.)
 func _pad_input() -> Dictionary:
 	var inp := {"right": false, "left": false, "up": false, "down": false, "light": false, "medium": false,
 		"heavy": false, "dash": false}
-	var pads := Input.get_connected_joypads()
-	if pads.is_empty():
-		return inp
-	var d: int = pads[0]
-	var sx := Input.get_joy_axis(d, JOY_AXIS_LEFT_X)
-	var sy := Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)  # stick up is negative
-	inp["right"] = Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT) or sx > PAD_STICK_DEADZONE
-	inp["left"] = Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT) or sx < -PAD_STICK_DEADZONE
-	inp["up"] = Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP) or sy < -PAD_STICK_DEADZONE
-	inp["down"] = Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN) or sy > PAD_STICK_DEADZONE
-	inp["light"] = Input.is_joy_button_pressed(d, JOY_BUTTON_X)  # Square
-	inp["medium"] = Input.is_joy_button_pressed(d, JOY_BUTTON_Y)  # Triangle
-	inp["heavy"] = Input.is_joy_button_pressed(d, JOY_BUTTON_B)  # Circle
-	inp["dash"] = Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)  # R1 (Kvon, November 6)
+	for d: int in Input.get_connected_joypads():
+		var sx := Input.get_joy_axis(d, JOY_AXIS_LEFT_X)
+		var sy := Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)  # stick up is negative
+		inp["right"] = inp["right"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT) or sx > PAD_STICK_DEADZONE
+		inp["left"] = inp["left"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT) or sx < -PAD_STICK_DEADZONE
+		inp["up"] = inp["up"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP) or sy < -PAD_STICK_DEADZONE
+		inp["down"] = inp["down"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN) or sy > PAD_STICK_DEADZONE
+		inp["light"] = inp["light"] or Input.is_joy_button_pressed(d, JOY_BUTTON_X)  # Square
+		inp["medium"] = inp["medium"] or Input.is_joy_button_pressed(d, JOY_BUTTON_Y)  # Triangle
+		inp["heavy"] = inp["heavy"] or Input.is_joy_button_pressed(d, JOY_BUTTON_B)  # Circle
+		inp["dash"] = inp["dash"] or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)  # R1 (Kvon, November 6)
 	return inp
 
 
@@ -745,8 +746,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventJoypadButton and event.pressed) or mode != "training":
 		return
-	if not Input.get_connected_joypads().is_empty() and event.device != Input.get_connected_joypads()[0]:
-		return
+	# (any connected controller - see _pad_input; it used to accept only the first device in the list)
 	match event.button_index:
 		JOY_BUTTON_BACK:
 			_set_guard_mode((_guard_mode + 1) % GUARD_MODES.size())
