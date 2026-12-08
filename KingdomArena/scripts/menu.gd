@@ -9,6 +9,9 @@ var _buttons: Array[Button] = []
 ## Browser build: a web page can't see a controller until one of its buttons is pressed (Godot's web export docs), so
 ## the menu says so until one connects (Kvon, November 17: controller support for the GitHub Pages version).
 var _pad_hint: Label
+## TEMPORARY diagnostic (Kvon, December 8: the controller still didn't work in the browser): a line listing each
+## controller Godot sees and the raw button numbers held on it, to find out what the browser reports. Remove once fixed.
+var _pad_debug: Label
 ## Input is ignored for the first quarter second (a key or click still held when the window opens).
 var _ready_at := 0
 
@@ -65,6 +68,13 @@ func _ready() -> void:
 		add_child(_pad_hint)
 		Input.joy_connection_changed.connect(_on_joy_changed)
 		_on_joy_changed(0, false)
+	_pad_debug = Label.new()
+	_pad_debug.position = Vector2(0, 674)
+	_pad_debug.size = Vector2(1280, 44)
+	_pad_debug.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pad_debug.add_theme_font_size_override("font_size", 14)
+	_pad_debug.add_theme_color_override("font_color", Color8(170, 220, 255))
+	add_child(_pad_debug)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			await get_tree().create_timer(1.0).timeout
@@ -112,3 +122,20 @@ func _pick(i: int) -> void:
 	get_tree().root.set_meta("mode", ITEMS[i][1])
 	print("MENU pick ", ITEMS[i][1])
 	get_tree().change_scene_to_file("res://scenes/match.tscn")
+
+
+func _process(_delta: float) -> void:
+	if _pad_debug == null:
+		return
+	var lines: Array[String] = []
+	for d: int in Input.get_connected_joypads():
+		var held: Array[String] = []
+		for b in 22:
+			if Input.is_joy_button_pressed(d, b):
+				held.append(str(b))
+		var lx := Input.get_joy_axis(d, JOY_AXIS_LEFT_X)
+		var ly := Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)
+		lines.append("pad %d: %s | buttons: %s | stick %.1f, %.1f" % [d, Input.get_joy_name(d),
+			" ".join(held) if not held.is_empty() else "-", lx, ly])
+	_pad_debug.text = "
+".join(lines) if not lines.is_empty() else "no controller seen"

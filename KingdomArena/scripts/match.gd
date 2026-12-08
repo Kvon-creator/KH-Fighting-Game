@@ -278,16 +278,14 @@ func _input_for(i: int) -> Dictionary:
 	var left := false
 	var inp := {}
 	if i == 0:
-		right = Input.is_physical_key_pressed(KEY_D)
-		left = Input.is_physical_key_pressed(KEY_A)
-		inp = {"up": Input.is_physical_key_pressed(KEY_W), "down": Input.is_physical_key_pressed(KEY_S),
-			"light": Input.is_physical_key_pressed(KEY_U), "medium": Input.is_physical_key_pressed(KEY_I),
-			"heavy": Input.is_physical_key_pressed(KEY_O)}
-		var pad := _pad_input()  # a controller works for player 1 alongside the keyboard
-		right = right or pad["right"]
-		left = left or pad["left"]
-		for k in ["up", "down", "light", "medium", "heavy", "dash"]:
-			inp[k] = inp.get(k, false) or pad[k]
+		# Player 1 = the input map's p1_* actions (Kvon, December 8: "make edits to the input map directly") - keyboard
+		# W A S D / U I O and any controller (D-pad or left stick, Square / Triangle / Circle, R1), rebindable in
+		# Godot's Project Settings > Input Map. Every action listens to all devices.
+		right = Input.is_action_pressed(&"p1_right")
+		left = Input.is_action_pressed(&"p1_left")
+		inp = {"up": Input.is_action_pressed(&"p1_up"), "down": Input.is_action_pressed(&"p1_down"),
+			"light": Input.is_action_pressed(&"p1_light"), "medium": Input.is_action_pressed(&"p1_medium"),
+			"heavy": Input.is_action_pressed(&"p1_heavy"), "dash": Input.is_action_pressed(&"p1_dash")}
 	elif mode == "pvp":
 		right = Input.is_physical_key_pressed(KEY_RIGHT)
 		left = Input.is_physical_key_pressed(KEY_LEFT)
@@ -353,29 +351,6 @@ func _dummy_input(f: Fighter) -> Dictionary:
 	elif ACTION_KEYS.has(action) and f._tick % DUMMY_ATTACK_EVERY < 2:
 		for k: String in ACTION_KEYS[action]:
 			inp[k] = true
-	return inp
-
-
-## Player 1's controller (Kvon, November 6: a DualSense): D-pad or left stick moves (up = jump, down = crouch),
-## Square / Triangle / Circle = light / medium / heavy, R1 = dash. No controller = all false.
-## Every connected controller is read and combined (Kvon, December 8: "the controller doesn't always work when playing
-## the game in my browser"): it used to read only the first device in Godot's list, and browsers don't always put the
-## DualSense first - some list one controller twice (e.g. over Bluetooth), keep an empty slot after a reconnect, or count
-## another device as a gamepad. (No input map is involved: the project has none; the game reads the pads directly.)
-func _pad_input() -> Dictionary:
-	var inp := {"right": false, "left": false, "up": false, "down": false, "light": false, "medium": false,
-		"heavy": false, "dash": false}
-	for d: int in Input.get_connected_joypads():
-		var sx := Input.get_joy_axis(d, JOY_AXIS_LEFT_X)
-		var sy := Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)  # stick up is negative
-		inp["right"] = inp["right"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_RIGHT) or sx > PAD_STICK_DEADZONE
-		inp["left"] = inp["left"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_LEFT) or sx < -PAD_STICK_DEADZONE
-		inp["up"] = inp["up"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP) or sy < -PAD_STICK_DEADZONE
-		inp["down"] = inp["down"] or Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_DOWN) or sy > PAD_STICK_DEADZONE
-		inp["light"] = inp["light"] or Input.is_joy_button_pressed(d, JOY_BUTTON_X)  # Square
-		inp["medium"] = inp["medium"] or Input.is_joy_button_pressed(d, JOY_BUTTON_Y)  # Triangle
-		inp["heavy"] = inp["heavy"] or Input.is_joy_button_pressed(d, JOY_BUTTON_B)  # Circle
-		inp["dash"] = inp["dash"] or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)  # R1 (Kvon, November 6)
 	return inp
 
 
@@ -746,7 +721,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventJoypadButton and event.pressed) or mode != "training":
 		return
-	# (any connected controller - see _pad_input; it used to accept only the first device in the list)
+	# (any connected controller; it used to accept only the first device in the list)
 	match event.button_index:
 		JOY_BUTTON_BACK:
 			_set_guard_mode((_guard_mode + 1) % GUARD_MODES.size())
