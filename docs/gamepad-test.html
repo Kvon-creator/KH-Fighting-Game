@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controller Test</title>
+<!-- TEMPORARY diagnostic page (December 8): shows what the browser itself reports through the Gamepad API, with the
+     game out of the picture. Remove once the browser controller problem is solved. -->
+<style>
+  :root { --bg: #10162c; --fg: #e8ecf8; --muted: #9aa6c8; --ok: #7be0a0; --bad: #ff8a8a; --accent: #ffe278; }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 24px; color: var(--accent); margin: 0 0 8px; }
+  p { color: var(--muted); margin: 4px 0 16px; }
+  #status { font-size: 20px; font-weight: 600; margin: 16px 0; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  pre { background: #0a0f20; border: 1px solid #2a3560; border-radius: 8px; padding: 12px; white-space: pre-wrap;
+        word-break: break-word; font: 14px/1.5 ui-monospace, Consolas, monospace; min-height: 6em; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Controller test</h1>
+  <p>1. Click anywhere on this page. 2. Press a few buttons on the controller. 3. Read the result below.</p>
+  <div id="status" class="bad">No controller seen yet - click the page, then press a button on the controller.</div>
+  <pre id="pads">(nothing yet)</pre>
+  <p>Events and errors:</p>
+  <pre id="log"></pre>
+  <p><a href="index.html">Back to the game</a></p>
+</main>
+<script>
+  const statusEl = document.getElementById('status');
+  const padsEl = document.getElementById('pads');
+  const logEl = document.getElementById('log');
+  const log = (msg) => { logEl.textContent += new Date().toLocaleTimeString() + '  ' + msg + '\n'; };
+  log('page loaded; secure context: ' + window.isSecureContext + '; getGamepads available: ' + (typeof navigator.getGamepads));
+  window.addEventListener('gamepadconnected', (e) => log('connected: #' + e.gamepad.index + ' ' + e.gamepad.id + ' (mapping: ' + (e.gamepad.mapping || 'none') + ')'));
+  window.addEventListener('gamepaddisconnected', (e) => log('disconnected: #' + e.gamepad.index + ' ' + e.gamepad.id));
+  let lastError = '';
+  function frame() {
+    let pads = [];
+    try {
+      pads = Array.from(navigator.getGamepads ? navigator.getGamepads() : []);
+    } catch (err) {
+      if (String(err) !== lastError) { lastError = String(err); log('getGamepads error: ' + err); }
+    }
+    const seen = pads.filter(Boolean);
+    if (seen.length === 0) {
+      statusEl.className = 'bad';
+      statusEl.textContent = 'No controller seen yet - click the page, then press a button on the controller.';
+      padsEl.textContent = '(the browser reports ' + pads.length + ' slot(s), all empty)';
+    } else {
+      statusEl.className = 'ok';
+      statusEl.textContent = seen.length + ' controller(s) seen by the browser.';
+      padsEl.textContent = seen.map((p) => {
+        const held = p.buttons.map((b, i) => (b.pressed ? i : null)).filter((i) => i !== null);
+        const axes = p.axes.map((a) => a.toFixed(2)).join(', ');
+        return 'slot ' + p.index + ': ' + p.id + '\n  mapping: ' + (p.mapping || 'none (non-standard)') +
+          '\n  buttons held: ' + (held.length ? held.join(' ') : '-') + '\n  sticks: ' + axes;
+      }).join('\n\n');
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
