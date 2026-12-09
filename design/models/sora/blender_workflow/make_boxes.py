@@ -42,6 +42,7 @@ ATTACKS = [
     ('attack_qr_h2', 'atk_qrh2_v6', [2], 'key', 0.0),  # Quick Run Heavy: rising slash - the two-handed level strike
     ('attack_qr_h3', 'atk_qrh3_v16', [6], 'key', 0.0),
     ('attack_as', 'atk_as_v2', [0, 1, 2, 3, 4, 5, 6, 7], 'key', 0.0),  # Aerial Spiral roll (live only in its hit windows)  # Quick Run Heavy: two-handed slam on landing   # Quick Run Medium follow-up (spinning backhand)
+    ('attack_af', 'atk_af_v1', [1, 2, 3, 4, 5, 6], 'key', 0.0),  # Aerial Finish circular slashes (live only in their hit windows)
     ('attack_heavy', 'atk_sheavy_v7', [4], 'key', 0.0),
     ('attack_clight', 'atk_clight_v31', [2], 'key', .10),
     ('attack_cmedium', 'atk_cmed_v24', [4], 'key', .10),
@@ -63,7 +64,7 @@ FORWARD_PX = {'attack_cmedium': 24}
 # Aerial Spiral (Kvon, December 9: "Make the hitbox a little smaller and actually follow the keyblade. Right now it
 # looks as if the move is effecting the opponent without actually connecting"). Value: (boxes, sweep_from) - the Key's
 # line from sweep_from of the way through the previous drawing to this one (fills the 45 deg step between drawings).
-KEY_CHAIN = {'attack_as': (5, 0.0)}
+KEY_CHAIN = {'attack_as': (5, 0.0), 'attack_af': (5, 0.0)}  # + the Aerial Finish's circular slashes (same rule)
 # Attacks whose hitbox also follows the Keyblade smear on the active drawing (Kvon, November 16: "Sora's jumping heavy
 # hitbox to match that of its smear frames when active"): the smear's pixels are split along its arc into SMEAR_BINS
 # pieces, each boxed, so the boxes follow the curve instead of filling the arc's empty middle.

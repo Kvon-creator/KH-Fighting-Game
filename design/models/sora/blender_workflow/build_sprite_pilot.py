@@ -59,7 +59,7 @@ JUMP = version if version.startswith(('jump_start_v', 'jump_rise_v', 'jump_apex_
                                       'atk_clight_v', 'atk_cmed_v', 'atk_cheavy_v', 'atk_jlight_v', 'atk_jmed_v',
                                       'atk_jheavy_v', 'atk_guard_v', 'atk_grab_v', 'hurt_grab_v',
                                       'atk_agrab_v', 'hurt_agrab_v',
-                                      'qrun_start_v', 'qrun_loop_v', 'qrun_stop_v', 'qrun_spin_v', 'atk_qrm_v', 'atk_qrh2_v', 'atk_qrh3_v', 'atk_as_v')) else None
+                                      'qrun_start_v', 'qrun_loop_v', 'qrun_stop_v', 'qrun_spin_v', 'atk_qrm_v', 'atk_qrh2_v', 'atk_qrh3_v', 'atk_as_v', 'atk_af_v')) else None
 # Hurt set and the attacks share the whole-body machinery (spin/roll/ground) of the hurt recipes.
 HURT = JUMP if JUMP and JUMP.startswith(('hurt_', 'atk_')) else None
 if JUMP:
@@ -119,6 +119,7 @@ import re as _re_qrh3
 _m_qrh3 = _re_qrh3.match(r'atk_qrh3_v(\d+)', OUT_NAME)
 QRH3_BIG = bool(_m_qrh3) and int(_m_qrh3.group(1)) >= 4   # (by number: 'atk_qrh3_v10' starts with 'atk_qrh3_v1')
 QRH3_BIG = QRH3_BIG or OUT_NAME.startswith('atk_as_v')       # Aerial Spiral: the Key's wheel needs the big canvas too
+QRH3_BIG = QRH3_BIG or OUT_NAME.startswith('atk_af_v')       # Aerial Finish: the level Key's circle too
 if GRAB_CANVAS or QRH3_BIG:
     CANVAS_H = 1024
 CANVAS_W = 1024 if GRAB_CANVAS or QRH3_BIG else 512
@@ -717,6 +718,7 @@ if RUN:
                        # lands), landing 4, rise 5.
                        'atk_qrh2': [3, 2, 3, 4],
                        'atk_as': [2]*8,   # Aerial Spiral roll loop (the game picks the drawing as it rolls)
+                       'atk_af': [1]*7,   # Aerial Finish circular slash (the game loops drawings 1-6)
                        'atk_qrh3': [3, 3, 3, 3, 4, 4, 5] if JUMP.endswith(('_v1', '_v2', '_v3')) else (
                            [2, 2, 2, 3, 4, 5, 6] if JUMP.endswith(('_v4', '_v5', '_v6')) else [2, 2, 2, 3, 2, 2, 4, 5, 6])
                        }[JUMP.rsplit('_v', 1)[0]]
@@ -4427,6 +4429,28 @@ if LOOP:
                         k_['no_center'] = True
                         k_['offset_px'] = (0, oy_)
                         k_['smear'] = 1
+                        RUN_KEYS.append(k_)
+                elif jpart == 'atk_af':
+                    # Aerial Finish circular slashes (KH2's Aerial Finish, design/references/Aerial_FInish.gif: Sora
+                    # spins flat in the air with the Keyblade held out level, its tip tracing a big horizontal ring
+                    # round the enemy). The Quick Run Medium's level-sweep pose (Key arm out to his right at shoulder
+                    # height, the Key continuing the arm, free arm out the other way) in the air - knees drawn up - turned
+                    # as a whole about his vertical axis (spin_deg, the same sweep direction as atk_qrm v2+) in 60 deg
+                    # steps: drawings 1-6 = one full turn, looped by the game once per slash; the Key points at the
+                    # opponent on drawing 2. Drawing 0 = drawing 6 one turn earlier: only there so drawing 1 has a smear.
+                    base_hand = T_((-.50, -.14, 1.12))
+                    base_blade = T_((-1.0, -.25, .04)).normalized()
+                    bh_ = Vector((base_blade.x, base_blade.y, 0.0))
+                    phi_hit = math.degrees(math.atan2(U_.y, U_.x) - math.atan2(bh_.y, bh_.x))
+                    af_legs = {'L': (.08, LAT['L'], .30, 40.0), 'R': (-.08, LAT['R'], .24, 45.0)}
+                    RUN_KEYS = []
+                    for k_i in range(7):
+                        off_ = -120.0 + 60.0*k_i
+                        k_ = hurt(af_legs, -.06, 2.0, 4.0, -8.0, base_hand, base_blade, T_((.42, -.10, 1.02)),
+                                  spin=phi_hit - off_)
+                        k_.update(no_center=True, release=1.0, look=8.0)
+                        if k_i:
+                            k_['smear'] = 1
                         RUN_KEYS.append(k_)
                 elif jpart in ('atk_qrh2', 'atk_qrh3'):
                     # Quick Run Heavy (Kvon, November 19: "Copy the medium version for the first hit, then lead into a
