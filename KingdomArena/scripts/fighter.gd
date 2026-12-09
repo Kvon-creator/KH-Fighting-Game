@@ -515,6 +515,8 @@ const AF_FLOAT_G := 0.22        # the floating opponent's gravity between the sl
 const HARD_LIE := 25            # extra frames on the floor after the H finisher's hard knockdown
 const AIR_SPECIAL_ANIMS := [&"attack_as", &"attack_af", &"attack_af_m", &"attack_af_h"]
 ## Stand-in hit areas (px from his feet, facing right) while the hit window is open - the stand-in drawings have none.
+## (Aerial Spiral no longer uses its entry: since its own drawings, Kvon: "the moves hitbox should be adjusted to account
+## for the new animation" - its hitboxes are the Key + its smear on each roll drawing, from make_boxes.py.)
 const AIR_SPECIAL_HITBOX := {&"attack_as": Rect2(-70, -230, 210, 200), &"attack_af": Rect2(-150, -290, 380, 300),
 	&"attack_af_m": Rect2(0, -250, 230, 220), &"attack_af_h": Rect2(0, -270, 230, 290)}
 ## Level mid (Kvon, December 3: "Neither move should hit overhead") - blocked standing or crouching.
@@ -1567,18 +1569,26 @@ func show_anim(anim: StringName, drawing: int = 0) -> void:
 ## drawing's own frame pixels, so they get the sprite's offset, mirrored when he faces left.
 func boxes(table: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	if sprite.animation in AIR_SPECIAL_ANIMS and is_same(table, BOXES_HIT_TABLE):
+	if sprite.animation == &"attack_as" and is_same(table, BOXES_HIT_TABLE) and not _sp_open:
+		return out  # the Spiral's drawn hitboxes (Key + smear) are live only in its hit windows
+	if sprite.animation in AIR_SPECIAL_ANIMS and sprite.animation != &"attack_as" and is_same(table, BOXES_HIT_TABLE):
 		if _sp_open:
 			var r: Rect2 = AIR_SPECIAL_HITBOX[sprite.animation]
 			if facing < 0.0:
 				r.position.x = -(r.position.x + r.size.x)
 			out.append(Rect2(position + r.position, r.size))
 		return out
-	var path := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).resource_path
-	var key := path.get_base_dir().get_file() + "/" + path.get_file()
-	if not table.has(key):
-		return out
-	for r: Rect2 in table[key]:
+	var drawings: Array[int] = [sprite.frame]
+	if sprite.animation == &"attack_as" and is_same(table, BOXES_HIT_TABLE):
+		# A hit window uses the whole wheel his Key and its smears trace over the roll (all 8 drawings), not just
+		# the drawing on screen - the roll turns every 16 frames but hits every 5, so a single drawing often has
+		# the Key on the far side and the hit would whiff.
+		drawings.assign(range(sprite.sprite_frames.get_frame_count(&"attack_as")))
+	var rects: Array = []
+	for d in drawings:
+		var path := sprite.sprite_frames.get_frame_texture(sprite.animation, d).resource_path
+		rects.append_array(table.get(path.get_base_dir().get_file() + "/" + path.get_file(), []))
+	for r: Rect2 in rects:
 		var local := Rect2(sprite.offset + r.position, r.size)
 		if facing < 0.0:
 			local.position.x = -(local.position.x + local.size.x)

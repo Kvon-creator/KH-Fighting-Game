@@ -4420,7 +4420,9 @@ if LOOP:
                     for k_i in range(8):
                         k_ = hurt({'L': (.10, LAT['L'], .46, 30.0), 'R': (-.02, LAT['R'], .40, 40.0)}, -.10, 18.0, 20.0,
                                   -20.0, U_*.42 + V_*.16 + Z_*1.30, (U_*.62 + V_*.12 + Z_*.78).normalized(),
-                                  T_((.18, -.25, 1.00)), roll=-45.0*k_i)
+                                  T_((.18, -.25, 1.00)), roll=(-45.0 if JUMP.endswith('_v1') else 45.0)*k_i)
+                        # (v2, Kvon: "He's actually spinning the wrong way" - v1 rolled forward (top toward the
+                        # opponent); v2 rolls the other way: positive roll = head toward screen left.)
                         k_['release'] = 1.0
                         k_['no_center'] = True
                         k_['offset_px'] = (0, oy_)
