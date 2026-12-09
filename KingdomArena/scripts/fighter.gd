@@ -259,7 +259,7 @@ const ANIMATIONS := {
 	# Aerial Spiral (its own drawings, December 9; after design/references/Air_Spiral.mp4): curled into a ball, somersaulting
 	# forward with the Key held out at arm's length - 8 drawings, one full turn in 45 deg steps, looped while he rolls; the
 	# smears make the Key's wheel. 768 x 768 frames (TALL_FEET), drawn 220 px (1024 canvas) higher (DRAW_SHIFT_Y).
-	&"attack_as": ["res://assets/sora/attack_as_384/", "sora_attack_as_", [2, 2, 2, 2, 2, 2, 2, 2], []],
+	&"attack_as": ["res://assets/sora/attack_as_384/", "sora_attack_as_", [1, 1, 1, 1, 1, 1, 1, 1], []],
 	&"attack_af": ["res://assets/sora/attack_qr_m_384/", "sora_attack_qr_m_", [2, 2, 2], [], [2, 3, 4]],
 	&"attack_af_m": ["res://assets/sora/attack_jmedium_384/", "sora_attack_jmedium_", [2, 3, 3, 3, 3, 4, 5], []],
 	&"attack_af_h": ["res://assets/sora/attack_jheavy_384/", "sora_attack_jheavy_", [2, 4, 4, 3, 5, 3, 3], []],
@@ -493,6 +493,10 @@ const AS_CARRY_H := 0.6
 ## floor + AS_GROUND_LINK frames (a 5L / 2L / 5M after landing), not reduced by combo decay (was ~11 frames: he landed
 ## 5-16 frames after the last hit and they were free 14-17 frames before a 5L could connect).
 const AS_GROUND_LINK := 14
+## Kvon (December 9): "make a fix so that the move doesn't send sora to the other side of the opponent when hitting them
+## in their grounded state" - once it has hit a grounded opponent he stays at least AS_GROUND_GAP px on his own side of
+## them (the roll and its end carry stop there).
+const AS_GROUND_GAP := 90.0
 const AS_HIT_EVERY := 5
 const AS_HITS := 4
 const AS_POP := 4.0
@@ -660,6 +664,7 @@ var _sp_t := 0
 var _sp_open := false     # its hit window is open (AIR_SPECIAL_HITBOX)
 var _sp_hit := false      # it has hit at least once (cancels open up)
 var _sp_hits := 0
+var _sp_next := 0         # the Spiral frame its hitbox is live again from (AS_HIT_EVERY after a hit)
 var _sp_vel := Vector2.ZERO  # the spiral's world velocity this frame
 var _as_used := false
 var _af_used := false
@@ -1578,17 +1583,11 @@ func boxes(table: Dictionary) -> Array[Rect2]:
 				r.position.x = -(r.position.x + r.size.x)
 			out.append(Rect2(position + r.position, r.size))
 		return out
-	var drawings: Array[int] = [sprite.frame]
-	if sprite.animation == &"attack_as" and is_same(table, BOXES_HIT_TABLE):
-		# A hit window uses the whole wheel his Key and its smears trace over the roll (all 8 drawings), not just
-		# the drawing on screen - the roll turns every 16 frames but hits every 5, so a single drawing often has
-		# the Key on the far side and the hit would whiff.
-		drawings.assign(range(sprite.sprite_frames.get_frame_count(&"attack_as")))
-	var rects: Array = []
-	for d in drawings:
-		var path := sprite.sprite_frames.get_frame_texture(sprite.animation, d).resource_path
-		rects.append_array(table.get(path.get_base_dir().get_file() + "/" + path.get_file(), []))
-	for r: Rect2 in rects:
+	var path := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).resource_path
+	var key := path.get_base_dir().get_file() + "/" + path.get_file()
+	if not table.has(key):
+		return out
+	for r: Rect2 in table[key]:
 		var local := Rect2(sprite.offset + r.position, r.size)
 		if facing < 0.0:
 			local.position.x = -(local.position.x + local.size.x)
@@ -1883,6 +1882,7 @@ func _start_air_special(kind: StringName, strength: StringName) -> void:
 	_sp_open = false
 	_sp_hit = false
 	_sp_hits = 0
+	_sp_next = 2
 	if kind == &"spiral":
 		_as_used = true
 	else:
@@ -1911,6 +1911,20 @@ func _spiral_ground_stun() -> int:
 	var g := JUMP_GRAVITY * FAST_FALL_GRAVITY
 	var fall := (-AS_END_DROP + sqrt(AS_END_DROP * AS_END_DROP + 2.0 * g * h)) / g
 	return left + int(ceil(fall)) + AS_GROUND_LINK
+
+
+## The Spiral has hit an opponent who is on the ground.
+func _sp_on_grounded() -> bool:
+	return _sp_hits > 0 and foe != null and not foe.is_airborne()
+
+
+## Keeps him AS_GROUND_GAP px on his own side of a grounded opponent his Spiral has hit.
+func _sp_hold_side() -> void:
+	if not _sp_on_grounded():
+		return
+	_sp_vel.y = minf(_sp_vel.y, 0.0)  # H homes down onto them: hold the height so it doesn't hit the floor mid-roll
+	if (foe.position.x - position.x) * facing < AS_GROUND_GAP:
+		position.x = clampf(foe.position.x - AS_GROUND_GAP * facing, left_limit, right_limit)
 
 
 ## Starts a jumping attack (from a Heavy Spiral's chain).
@@ -1965,21 +1979,24 @@ func _sp_step(pressed_strength: StringName) -> void:
 					_sp_vel = _sp_vel.normalized() * AS_HOME_SPEED
 			position.x = clampf(position.x + _sp_vel.x, left_limit, right_limit)
 			position.y += _sp_vel.y
-			# A hit window every AS_HIT_EVERY frames, each for 2 frames, until AS_HITS hits have landed (counted by hits,
-			# not windows - from far away the first windows pass before he reaches them).
-			var at_w: bool = _sp_t >= 2 and (_sp_t - 2) % AS_HIT_EVERY == 0
-			if at_w and attack_hit:
-				_sp_hits += 1  # the last window hit
-			var in_w: bool = _sp_t >= 2 and (_sp_t - 2) % AS_HIT_EVERY < 2 and _sp_hits < AS_HITS
-			if in_w and at_w:
+			_sp_hold_side()
+			# Kvon (December 9): the hitbox "actually follow[s] the keyblade" - it is the Key on the drawing on screen,
+			# live from frame 2 until it touches them; then closed AS_HIT_EVERY frames, live again for the next hit,
+			# up to AS_HITS (was a fixed window every 5 frames using the whole wheel the Key traces, so it hit them
+			# while the Key was on his far side).
+			if _sp_open and attack_hit:
+				_sp_hits += 1
+				_sp_next = _sp_t - 1 + AS_HIT_EVERY
+			var live: bool = _sp_t >= _sp_next and _sp_hits < AS_HITS
+			if live and not _sp_open:
 				attack_hit = false  # a new hit
-			_sp_open = in_w
-			_sp_show(&"attack_as", (_sp_t / 2) % 8)
+			_sp_open = live
+			_sp_show(&"attack_as", _sp_t % 8)  # one roll every 8 frames (Kvon, December 9: it "hits only one time or misses" at 16)
 		else:
 			# The roll is over: its momentum carries him on forward while he is sent toward the ground.
 			var hit_ := _sp_hit
 			_end_air_special(hit_)
-			_vx = AS_END_CARRY
+			_vx = 0.0 if _sp_on_grounded() else AS_END_CARRY
 			_vy = AS_END_DROP
 			_fast_fall = true
 			_sp_post = _sp_strength if hit_ else &""

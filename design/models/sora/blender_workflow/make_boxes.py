@@ -59,10 +59,15 @@ SWEEP_FROM_BY = {'attack_cmedium': 0.0, 'attack_jmedium': .8, 'attack_cheavy': 0
 # Kvon November 6) reaches forward on its own, so none now. Its hitbox covers the whole swing from the rise.
 # Crouching Medium (Kvon, November 17: "a little bit longer" range): +24 px past the Keyblade's sweep.
 FORWARD_PX = {'attack_cmedium': 24}
+# A chain of small boxes laid along the Key (grip -> tip) instead of one box around its whole path, and no smear boxes:
+# Aerial Spiral (Kvon, December 9: "Make the hitbox a little smaller and actually follow the keyblade. Right now it
+# looks as if the move is effecting the opponent without actually connecting"). Value: (boxes, sweep_from) - the Key's
+# line from sweep_from of the way through the previous drawing to this one (fills the 45 deg step between drawings).
+KEY_CHAIN = {'attack_as': (5, 0.0)}
 # Attacks whose hitbox also follows the Keyblade smear on the active drawing (Kvon, November 16: "Sora's jumping heavy
 # hitbox to match that of its smear frames when active"): the smear's pixels are split along its arc into SMEAR_BINS
 # pieces, each boxed, so the boxes follow the curve instead of filling the arc's empty middle.
-SMEAR_HIT = {'attack_jheavy', 'attack_qr_h3', 'attack_as'}  # + Quick Run slam: its smear sweeps down from overhead
+SMEAR_HIT = {'attack_jheavy', 'attack_qr_h3'}  # + Quick Run slam: its smear sweeps down from overhead
 SMEAR_BINS = 8
 
 
@@ -190,6 +195,32 @@ def hitbox(mask, rep, i, style, slide, sweep_from=SWEEP_FROM):
     return (int(x0), int(y0), int(x1 - x0), int(y1 - y0))
 
 
+def key_chain(rep, i, slide, n, sweep_from, shape):
+    # Like hitbox()'s 'key' line, cut into n boxes from the grip to the tip.
+    screen = projector(rep)
+    track = rep['key_track']
+    tr, pv = track[i], track[i - 1]
+    px = max(rep.get('canvas_size', [512, 512]))/rep['ortho_scale']
+    t = math.radians(rep['camera_yaw_deg']); right = np.array([math.cos(t), math.sin(t), 0.0])
+    shift = (tr.get('offset_px', [0, 0])[0] - pv.get('offset_px', [0, 0])[0])/px
+    ga, gb = np.array(pv['grip_world']) + right*shift, np.array(tr['grip_world'])
+    da, db = np.array(pv['dir_world']), np.array(tr['dir_world'])
+    reach = rep['key_reach_m'] - slide
+    out = []
+    for j in range(n):
+        pts = []
+        for k in range(9):
+            u = sweep_from + (1 - sweep_from)*k/8
+            d, g = slerp(da, db, u), ga + (gb - ga)*u
+            for f in np.linspace(.15 + .85*j/n, .15 + .85*(j + 1)/n, 4):
+                pts.append(screen(g + d*reach*f))
+        pts = np.array(pts)
+        x0, y0 = pts.min(0) - 6; x1, y1 = pts.max(0) + 6
+        x0, y0 = max(0, x0), max(0, y0); x1, y1 = min(shape[1], x1), min(shape[0], y1)
+        out.append((int(x0), int(y0), int(x1 - x0), int(y1 - y0)))
+    return out
+
+
 def main():
     hurt, hit = {}, {}
     # + the ground and air grabs' own drawings (grab_768 / agrab_768: Sora alone on the 768 frame - his reach and a miss can be hit; the
@@ -209,6 +240,8 @@ def main():
                 box = (box[0], box[1], box[2] + FORWARD_PX[anim], box[3])  # may pass the frame edge: fine in game
             assert box, (anim, i)
             hit[name] = [box]
+            if anim in KEY_CHAIN:
+                hit[name] = key_chain(rep, i, slide, *KEY_CHAIN[anim], mask.shape)
             if anim in SMEAR_HIT:
                 hit[name] += smear_boxes(ASSETS / f'{anim}_smear_384' / f'sora_{anim}_smear_{i:02d}.png')
             # preview: drawing + hurt (blue) + hit (red)
