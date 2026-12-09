@@ -590,6 +590,8 @@ var _vx := 0.0  # sideways speed in the air, relative to facing (+ = forward)
 var _air_input := 0.0
 var _takeoff_vx := 0.0
 var _air_t := 99  # game frames airborne since leaving the ground (AIR_ACT_MIN)
+var _jump_tick := -1000  # the tick the last jump started (pre-jump presses are kept, _buffered_press)
+var _press_down := {}    # attack button -> down was held when it was pressed
 var _jump2_used := false
 var _spin_tick := -1
 var _air_atk_tick := -1
@@ -859,6 +861,7 @@ func _record_presses(inp: Dictionary) -> void:
 	for k: String in BUFFERED_KEYS:
 		if inp.get(k, false) and not _was.get(k, false):
 			_press_at[k] = _tick
+			_press_down[k] = inp.get("down", false)  # the stance asked for at the press (see step's target)
 			if k in ["light", "medium", "heavy"] and is_attacking():
 				_pending[k] = true
 		_was[k] = inp.get(k, false)
@@ -866,7 +869,13 @@ func _record_presses(inp: Dictionary) -> void:
 
 func _buffered_press(k: String) -> bool:
 	var window := ATTACK_BUFFER if k in ["light", "medium", "heavy"] else INPUT_BUFFER
-	return _tick - int(_press_at.get(k, -1000)) <= window  # pressed up to 8 (attacks) / 5 frames before he can act
+	var at := int(_press_at.get(k, -1000))
+	if _air and k in ["light", "medium", "heavy"] and _air_t <= AIR_ACT_MIN + 2 and at >= _jump_tick - window:
+		# (Kvon, December 9: "difficult to chain a 2H into any jumping normal") An attack pressed with the jump, or just
+		# before it, waits through the takeoff and the airborne minimum (9 frames, more than the buffer) and comes out
+		# on the first frame he can act - as Arc System Works games keep pre-jump presses.
+		return true
+	return _tick - at <= window  # pressed up to 8 (attacks) / 5 frames before he can act
 
 
 ## The move just started used these presses: they don't come out again.
@@ -1065,6 +1074,7 @@ func step(inp: Dictionary) -> void:
 		_bd_tick = -1
 		position.y = FLOOR_Y
 		_use(["up"])
+		_jump_tick = _tick
 		show_anim(&"jump_start", 1 if moving else 0)  # already moving: skip the crouch drawing
 		return
 	# Ground grab (Kvon): Medium + Heavy together - the second pressed while the first is held, so pressing them a
@@ -1096,7 +1106,11 @@ func step(inp: Dictionary) -> void:
 		and strength_rank(pressed_strength) > strength_rank(anim)
 	# Same strength (Kvon, November 16), also after contact (hit or guard): standing <-> crouching once per strength
 	# in a string (sL -> cL, cM -> sM; not back again), and the Crouching Light into itself once (cL -> cL).
-	var target := StringName("attack_" + ("c" if crouch else "") + pressed_strength)
+	# Stance (Kvon, December 9: "difficult to chain a 5H into a 2H"): crouching if down is held now OR was held when the
+	# button was pressed - a 2H typed during the hit-freeze stays a 2H even if down is let go before the freeze ends (it
+	# used to read only the direction when the attack came out, so it turned into a 5H that can't cancel 5H).
+	var target := StringName("attack_" + ("c" if crouch or _press_down.get(String(pressed_strength), false) else "")
+		+ pressed_strength)
 	var same := is_attacking() and attack_hit and pressed_strength != &"" \
 		and strength_rank(pressed_strength) == strength_rank(anim)
 	var switch: bool = same and target != anim and not _switched.get(pressed_strength, false)
