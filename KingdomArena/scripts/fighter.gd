@@ -1094,8 +1094,11 @@ func step(inp: Dictionary) -> void:
 		_use(["light", "medium", "heavy"])
 		show_anim(&"grab")
 		return
-	# Quick Run: quarter circle forward + an attack button (before the normal attack the button would start).
-	if pressed_strength != &"" and not back_dashing and anim in GROUND_CANCEL and _qcf_done():
+	# Quick Run: quarter circle forward + an attack button (before the normal attack the button would start). From
+	# neutral, or (Kvon, December 9: "I would also like quick run to be a move you can cancel into") cancelling a ground
+	# normal once it has touched the opponent - hit or guard, like the chains.
+	var qr_cancel := is_attacking() and attack_hit and not String(anim).begins_with("attack_qr")
+	if pressed_strength != &"" and not back_dashing and (anim in GROUND_CANCEL or qr_cancel) and _qcf_done():
 		_start_quick_run(pressed_strength)
 		return
 	# Ground attacks: from any ground move (not mid back-dash); they play to the end (only a hit interrupts),
