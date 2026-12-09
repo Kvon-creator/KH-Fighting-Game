@@ -1,0 +1,20 @@
+{
+  "source": "atk_afm_v1",
+  "smears": [
+    {
+      "drawing": 1,
+      "from_drawing": 0,
+      "sweep_deg": 56.3
+    },
+    {
+      "drawing": 2,
+      "from_drawing": 1,
+      "sweep_deg": 86.3
+    },
+    {
+      "drawing": 3,
+      "from_drawing": 2,
+      "sweep_deg": 50.7
+    }
+  ]
+}

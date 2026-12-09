@@ -42,7 +42,9 @@ ATTACKS = [
     ('attack_qr_h2', 'atk_qrh2_v6', [2], 'key', 0.0),  # Quick Run Heavy: rising slash - the two-handed level strike
     ('attack_qr_h3', 'atk_qrh3_v16', [6], 'key', 0.0),
     ('attack_as', 'atk_as_v2', [0, 1, 2, 3, 4, 5, 6, 7], 'key', 0.0),  # Aerial Spiral roll (live only in its hit windows)  # Quick Run Heavy: two-handed slam on landing   # Quick Run Medium follow-up (spinning backhand)
-    ('attack_af', 'atk_af_v1', [1, 2, 3, 4, 5, 6], 'key', 0.0),  # Aerial Finish circular slashes (live only in their hit windows)
+    ('attack_af', 'atk_af_v2', [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13], 'key', 0.0),  # Aerial Finish rings (live only in their hit windows)
+    ('attack_af_m', 'atk_afm_v1', [2], 'key', 0.0),  # Aerial Finish M ender: the level strike after the over-the-top sweep
+    ('attack_af_h', 'atk_afh_v3', [2], 'key', 0.0),  # Aerial Finish H ender: the diagonal stroke
     ('attack_heavy', 'atk_sheavy_v7', [4], 'key', 0.0),
     ('attack_clight', 'atk_clight_v31', [2], 'key', .10),
     ('attack_cmedium', 'atk_cmed_v24', [4], 'key', .10),

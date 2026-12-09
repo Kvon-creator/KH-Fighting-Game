@@ -59,7 +59,7 @@ JUMP = version if version.startswith(('jump_start_v', 'jump_rise_v', 'jump_apex_
                                       'atk_clight_v', 'atk_cmed_v', 'atk_cheavy_v', 'atk_jlight_v', 'atk_jmed_v',
                                       'atk_jheavy_v', 'atk_guard_v', 'atk_grab_v', 'hurt_grab_v',
                                       'atk_agrab_v', 'hurt_agrab_v',
-                                      'qrun_start_v', 'qrun_loop_v', 'qrun_stop_v', 'qrun_spin_v', 'atk_qrm_v', 'atk_qrh2_v', 'atk_qrh3_v', 'atk_as_v', 'atk_af_v')) else None
+                                      'qrun_start_v', 'qrun_loop_v', 'qrun_stop_v', 'qrun_spin_v', 'atk_qrm_v', 'atk_qrh2_v', 'atk_qrh3_v', 'atk_as_v', 'atk_af_v', 'atk_afm_v', 'atk_afh_v')) else None
 # Hurt set and the attacks share the whole-body machinery (spin/roll/ground) of the hurt recipes.
 HURT = JUMP if JUMP and JUMP.startswith(('hurt_', 'atk_')) else None
 if JUMP:
@@ -119,7 +119,7 @@ import re as _re_qrh3
 _m_qrh3 = _re_qrh3.match(r'atk_qrh3_v(\d+)', OUT_NAME)
 QRH3_BIG = bool(_m_qrh3) and int(_m_qrh3.group(1)) >= 4   # (by number: 'atk_qrh3_v10' starts with 'atk_qrh3_v1')
 QRH3_BIG = QRH3_BIG or OUT_NAME.startswith('atk_as_v')       # Aerial Spiral: the Key's wheel needs the big canvas too
-QRH3_BIG = QRH3_BIG or OUT_NAME.startswith('atk_af_v')       # Aerial Finish: the level Key's circle too
+QRH3_BIG = QRH3_BIG or OUT_NAME.startswith(('atk_af_v', 'atk_afm_v', 'atk_afh_v'))  # Aerial Finish: its rings / big sweeps too
 if GRAB_CANVAS or QRH3_BIG:
     CANVAS_H = 1024
 CANVAS_W = 1024 if GRAB_CANVAS or QRH3_BIG else 512
@@ -718,7 +718,9 @@ if RUN:
                        # lands), landing 4, rise 5.
                        'atk_qrh2': [3, 2, 3, 4],
                        'atk_as': [2]*8,   # Aerial Spiral roll loop (the game picks the drawing as it rolls)
-                       'atk_af': [1]*7,   # Aerial Finish circular slash (the game loops drawings 1-6)
+                       'atk_af': [1]*7 if JUMP.endswith('_v1') else [1]*14,   # Aerial Finish circular slashes (the game loops them)
+                       # Aerial Finish enders: wind-up 3, over 2, strike 3 (the game's hit window: frames 5-8), follow 3, 5, 8.
+                       'atk_afm': [3, 2, 3, 3, 5, 8], 'atk_afh': [3, 2, 3, 3, 5, 8],
                        'atk_qrh3': [3, 3, 3, 3, 4, 4, 5] if JUMP.endswith(('_v1', '_v2', '_v3')) else (
                            [2, 2, 2, 3, 4, 5, 6] if JUMP.endswith(('_v4', '_v5', '_v6')) else [2, 2, 2, 3, 2, 2, 4, 5, 6])
                        }[JUMP.rsplit('_v', 1)[0]]
@@ -4452,6 +4454,67 @@ if LOOP:
                         if k_i:
                             k_['smear'] = 1
                         RUN_KEYS.append(k_)
+                    if not JUMP.endswith('_v1'):
+                        # v2 (Kvon: "Look again at the reference gifs ... to better animate the aerial finish"): the GIF's
+                        # rings are not flat - they alternate a steep, nearly cartwheel ring (frames 63-65) and a flatter
+                        # tilted one (59, 67), with Sora curled up in the middle. Legs tucked (knees up, like the Spiral),
+                        # a little hunch; each set of 6 drawings (one turn) is tilted about the screen's horizontal axis
+                        # ('tilt': the Key pointing at the opponent stays level, so the hit stays at their height) plus a
+                        # small screen roll. Drawings 0 / 7 = the set's last drawing one turn earlier (smear sources only);
+                        # the game plays 1-6 (steep ring) and 8-13 (flatter ring), alternating per slash.
+                        tuck_legs = {'L': (.10, LAT['L'], .44, 30.0), 'R': (-.02, LAT['R'], .38, 40.0)}
+                        RUN_KEYS = []
+                        for tilt_, roll_ in ((-48.0, -10.0), (-20.0, 12.0)):
+                            for k_i in range(7):
+                                off_ = -120.0 + 60.0*k_i
+                                k_ = hurt(tuck_legs, -.08, 10.0, 8.0, -10.0, base_hand, base_blade,
+                                          T_((.30, -.22, .95)), roll=roll_, spin=phi_hit - off_)
+                                k_.update(no_center=True, release=1.0, look=8.0, tilt=tilt_)
+                                if k_i:
+                                    k_['smear'] = 1
+                                RUN_KEYS.append(k_)
+                elif jpart in ('atk_afm', 'atk_afh'):
+                    # Aerial Finish enders (Kvon, December 9, after Aerial_FInish.gif). One-handed, in the air.
+                    # M (side slash - knocks them toward the wall): the GIF's big over-the-top sweep (frames 70-72): the Key
+                    # raised behind him, brought up and over his head (smeared - the big C arc) and down to a long level
+                    # strike in front, leaning into it; follow-through low in front; he straightens to fall.
+                    # H (diagonal finisher - spikes them down and away): the GIF's diagonal stroke (74-76) from high behind
+                    # his head down through the opponent, the follow-through flung out behind with the tip glinting (78-80),
+                    # then the drop (84-94): the Key swept up overhead (smeared - the vertical arc), legs reaching down.
+                    Z_ = Vector((0, 0, 1))
+                    tuck = {'L': (.10, LAT['L'], .40, 30.0), 'R': (-.02, LAT['R'], .34, 40.0)}
+                    reach = {'L': (.16, LAT['L'], .14, 25.0), 'R': (-.18, LAT['R'], .20, 40.0)}
+                    hang = {'L': (.06, LAT['L'], .06, 15.0), 'R': (-.08, LAT['R'], .02, 25.0)}
+                    lh_ = T_((.32, -.18, 1.00))
+
+                    def af(feet_, hunch_, pitch_, hand_, blade_, smear_=0):
+                        k_ = hurt(feet_, -.06, hunch_, pitch_, -8.0, hand_, Vector(blade_).normalized(), lh_)
+                        k_.update(no_center=True, release=1.0)
+                        if smear_:
+                            k_['smear'] = smear_
+                        return k_
+                    if jpart == 'atk_afm':
+                        wind = af(tuck, 4.0, -10.0, U_*-.18 + V_*.20 + Z_*1.50, -U_*.70 + V_*.30 + Z_*.60)
+                        over = af(tuck, 0.0, -4.0, U_*.06 + V_*.20 + Z_*1.78, U_*.15 + V_*.20 + Z_, 1)
+                        hit = af(reach, 8.0, 14.0, U_*.46 + V_*.18 + Z_*1.15, U_*.97 + V_*.20 - Z_*.12, 1)
+                        follow = af(reach, 10.0, 16.0, U_*.36 + V_*.30 + Z_*.80, U_*.45 + V_*.55 - Z_*.70, 1)
+                        settle = af(tuck, 6.0, 6.0, U_*.30 + V_*.25 + Z_*.85, U_*.55 + V_*.40 - Z_*.72)
+                        fall = af(hang, 2.0, 0.0, U_*.30 + V_*.22 + Z_*.95, U_*.65 + V_*.35 - Z_*.66)
+                        RUN_KEYS = [wind, over, hit, follow, settle, fall]
+                    else:
+                        raise_k = af(tuck, 2.0, -8.0, U_*-.22 + V_*.20 + Z_*1.66, -U_*.55 + V_*.25 + Z_*.80)
+                        chop = af(tuck, 4.0, 2.0, U_*.18 + V_*.20 + Z_*1.72, U_*.60 + V_*.20 + Z_*.78, 1)
+                        hit = af(reach, 12.0, 18.0, U_*.46 + V_*.20 + Z_*1.00, U_*.74 + V_*.20 - Z_*.64, 1)
+                        glint = af(reach, 8.0, 16.0, U_*-.38 + V_*.28 + Z_*1.05, -U_*.80 + V_*.25 + Z_*.45)
+                        settle = af(hang, 4.0, 6.0, U_*-.20 + V_*.25 + Z_*1.30, -U_*.45 + V_*.30 + Z_*.85)
+                        drop = af(hang, 0.0, -2.0, U_*.06 + V_*.20 + Z_*1.80, U_*.12 + V_*.20 + Z_, 1)
+                        RUN_KEYS = [raise_k, chop, hit, glint, settle, drop]
+                        if not JUMP.endswith(('_v1', '_v2')):
+                            # v3: v1's strike pointed almost straight down (the camera foreshortens 'toward the opponent',
+                            # so the diagonal drew steep) and passed under an opponent at his level - flatter and higher.
+                            # (v2 was built before this change took effect = a copy of v1.)
+                            hit.update(hand=U_*.48 + V_*.20 + Z_*1.12,
+                                       blade_dir=tuple((U_*.90 + V_*.18 - Z_*.38).normalized()))
                 elif jpart in ('atk_qrh2', 'atk_qrh3'):
                     # Quick Run Heavy (Kvon, November 19: "Copy the medium version for the first hit, then lead into a
                     # rising upward slash that carries both players off the ground, leading into a frontflip overhead
@@ -5710,7 +5773,10 @@ if LOOP:
                 roll_ = hk_['body_angle'] - math.degrees(math.atan2(d_.z, d_.dot(cam_r_)))
             if OUT_NAME.endswith('_upright'):
                 roll_ = 0.0  # review: the solved pose before the whole-body turn
+            # 'tilt' (Aerial Finish rings, December 9): also turn about the screen's horizontal axis - a flat spin's ring
+            # opens toward the camera into a tall ring while the Key pointing at the opponent stays level.
             arm.matrix_world = (Matrix.Translation(piv_) @ Matrix.Rotation(math.radians(roll_), 4, to_cam)
+                                @ Matrix.Rotation(math.radians(hk_.get('tilt', 0.0)), 4, cam_r_)
                                 @ Matrix.Translation(-piv_) @ ARM_M0)
             update()
             if hk_.get('ground') and not OUT_NAME.endswith('_upright'):

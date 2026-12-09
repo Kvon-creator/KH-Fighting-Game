@@ -15,7 +15,8 @@ const FEET := Vector2(192, 354)
 ## added above him, so his feet sit 192 px lower in the frame.
 const TALL_FEET := {&"attack_cheavy": Vector2(192, 354 + 192),
 	&"attack_qr_h2": Vector2(192, 354 + 192), &"attack_qr_h3": Vector2(384, 736.5),  # h3: 768 x 768 frames
-	&"attack_as": Vector2(384, 736.5), &"attack_af": Vector2(384, 736.5),
+	&"attack_as": Vector2(384, 736.5), &"attack_af": Vector2(384, 736.5), &"attack_af_m": Vector2(384, 736.5),
+	&"attack_af_h": Vector2(384, 736.5),
 	# Ground grab (Kvon, November 11): Sora and the grabbed opponent share one 768 x 768 frame (the 1024 render canvas
 	# at the usual x 0.75), his feet in the middle of the bottom.
 	&"grab": Vector2(384, 738), &"grab_held": Vector2(384, 738),
@@ -255,18 +256,25 @@ const ANIMATIONS := {
 	# on through the wind-up, the swing and the slam.
 	# Aerial Spiral / Aerial Finish (Kvon, December 3) - STAND-IN drawings until their own are made: the double jump's
 	# spin for the buzzsaw, the Quick Run Medium's sweep / hit / follow-through for the circular slashes, the Jumping
-	# Medium and Heavy for the side slash and the diagonal finisher. Their hits use AIR_SPECIAL_HITBOX, not the drawings.
+	# Medium and Heavy for the side slash and the diagonal finisher. (All replaced by their own drawings since December 9.)
 	# Aerial Spiral (its own drawings, December 9; after design/references/Air_Spiral.mp4): curled into a ball, somersaulting
 	# forward with the Key held out at arm's length - 8 drawings, one full turn in 45 deg steps, looped while he rolls; the
 	# smears make the Key's wheel. 768 x 768 frames (TALL_FEET), drawn 220 px (1024 canvas) higher (DRAW_SHIFT_Y).
 	&"attack_as": ["res://assets/sora/attack_as_384/", "sora_attack_as_", [1, 1, 1, 1, 1, 1, 1, 1], []],
-	# Aerial Finish circular slashes (their own drawings, December 9; after design/references/Aerial_FInish.gif): spinning
-	# flat in the air with the Key held out level - files 1-6 = one full turn in 60 deg steps (file 0 is only the smear
-	# source for file 1), one drawing per frame, one turn per slash; the Key points at the opponent on file 2 (the middle
-	# of each slash's hit window). 768 x 768 frames (TALL_FEET).
-	&"attack_af": ["res://assets/sora/attack_af_384/", "sora_attack_af_", [1, 1, 1, 1, 1, 1], [], [1, 2, 3, 4, 5, 6]],
-	&"attack_af_m": ["res://assets/sora/attack_jmedium_384/", "sora_attack_jmedium_", [2, 3, 3, 3, 3, 4, 5], []],
-	&"attack_af_h": ["res://assets/sora/attack_jheavy_384/", "sora_attack_jheavy_", [2, 4, 4, 3, 5, 3, 3], []],
+	# Aerial Finish circular slashes (their own drawings, December 9; after design/references/Aerial_FInish.gif): Sora
+	# curled up, spinning with the Key held out at arm's length; v2 (Kvon: "Look again at the reference gifs ... to better
+	# animate the aerial finish") tilts each ring like the GIF's - a steep, nearly cartwheel ring (files 1-6) and a flatter
+	# tilted one (files 8-13), alternating per slash (frames 0-5 / 6-11 here). One full turn in 60 deg steps per slash, one
+	# drawing per frame; the Key points at the opponent, level, on files 2 / 9 (the middle of each hit window). Files 0 / 7
+	# are only smear sources. 768 x 768 frames (TALL_FEET).
+	&"attack_af": ["res://assets/sora/attack_af_384/", "sora_attack_af_", [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [],
+		[1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]],
+	# Enders (December 9, after the GIF): M = the big over-the-top sweep (frames 70-72): Key raised behind, up overhead,
+	# a long level strike in front (the hit), follow-through, settle, fall. H = the diagonal stroke (74-76) from high
+	# behind his head down through them (the hit), the follow-through flung out behind (78-80), settle, then the drop with
+	# the Key swept up overhead (84-94). Both: wind-up 3, 2, strike 3 (AF_ENDER_OPEN 5-8), 3, 5, 8.
+	&"attack_af_m": ["res://assets/sora/attack_af_m_384/", "sora_attack_af_m_", [3, 2, 3, 3, 5, 8], []],
+	&"attack_af_h": ["res://assets/sora/attack_af_h_384/", "sora_attack_af_h_", [3, 2, 3, 3, 5, 8], []],
 	&"attack_qr_h3": ["res://assets/sora/attack_qr_h3_384/", "sora_attack_qr_h3_", [2, 2, 2, 3, 2, 2, 4, 5, 6],
 		[20.0, 20.0, 20.0, 12.0, 12.0, 12.0, 12.0, 0.0, 0.0]],
 }
@@ -306,6 +314,8 @@ const SMEARS := {&"attack_medium": ["res://assets/sora/attack_medium_smear_384/"
 	&"attack_qr_h3": ["res://assets/sora/attack_qr_h3_smear_384/", "sora_attack_qr_h3_smear_"],
 	&"attack_as": ["res://assets/sora/attack_as_smear_384/", "sora_attack_as_smear_"],
 	&"attack_af": ["res://assets/sora/attack_af_smear_384/", "sora_attack_af_smear_"],
+	&"attack_af_m": ["res://assets/sora/attack_af_m_smear_384/", "sora_attack_af_m_smear_"],
+	&"attack_af_h": ["res://assets/sora/attack_af_h_smear_384/", "sora_attack_af_h_smear_"],
 	&"grab": ["res://assets/sora/grab_fx_768/", "sora_grab_fx_"]}  # the strike's smear + impact burst
 
 ## Floor shadow (Kvon, November 17: "shadowing by provide an invisible light source in the background"; chose shadows of
@@ -497,7 +507,10 @@ const AS_CARRY_H := 0.6
 ## once the player lands": a Spiral hit on a grounded opponent stuns them for the rest of the roll + his drop to the
 ## floor + AS_GROUND_LINK frames (a 5L / 2L / 5M after landing), not reduced by combo decay (was ~11 frames: he landed
 ## 5-16 frames after the last hit and they were free 14-17 frames before a 5L could connect).
-const AS_GROUND_LINK := 14
+## Kvon (December 9, again): "make it possible to continue a combo from aerial spiral when hitting a grounded opponent
+## after landing" - at 14 the button had to come within ~4-7 frames of landing (5M: ~4), too tight by hand. 24 = a 5L
+## up to ~17 frames after landing, a 5M / 2M up to ~14.
+const AS_GROUND_LINK := 24
 ## Kvon (December 9): "make a fix so that the move doesn't send sora to the other side of the opponent when hitting them
 ## in their grounded state" - once it has hit a grounded opponent he stays at least AS_GROUND_GAP px on his own side of
 ## them (the roll and its end carry stop there).
@@ -532,13 +545,8 @@ const AF_FLOAT_V := 3.0
 const AF_FLOAT_G := 0.22        # the floating opponent's gravity between the slashes
 const HARD_LIE := 25            # extra frames on the floor after the H finisher's hard knockdown
 const AIR_SPECIAL_ANIMS := [&"attack_as", &"attack_af", &"attack_af_m", &"attack_af_h"]
-## Air specials with their own drawings: their hitboxes are drawn (make_boxes.py, along the Key), not AIR_SPECIAL_HITBOX.
-const DRAWN_AIR_SPECIALS := [&"attack_as", &"attack_af"]
-## Stand-in hit areas (px from his feet, facing right) while the hit window is open - the stand-in drawings have none.
-## (Aerial Spiral no longer uses its entry: since its own drawings, Kvon: "the moves hitbox should be adjusted to account
-## for the new animation" - its hitboxes are the Key + its smear on each roll drawing, from make_boxes.py.)
-const AIR_SPECIAL_HITBOX := {&"attack_as": Rect2(-70, -230, 210, 200), &"attack_af": Rect2(-150, -290, 380, 300),
-	&"attack_af_m": Rect2(0, -250, 230, 220), &"attack_af_h": Rect2(0, -270, 230, 290)}
+## Every air special has its own drawings now: their hitboxes are drawn (make_boxes.py, along the Key) and live only
+## while the move's hit window is open (_sp_open).
 ## Level mid (Kvon, December 3: "Neither move should hit overhead") - blocked standing or crouching.
 const AIR_HITS := {&"attack_as": {"strength": &"light", "damage": 150, "freeze": 4, "level": &"mid"},
 	&"attack_af": {"strength": &"light", "damage": 200, "freeze": 5, "float": true, "level": &"mid"},
@@ -677,7 +685,7 @@ var _glide_left := 0     # game frames of it still to move
 var _sp_kind := &""       # air special now: &"spiral" / &"finish" / &""
 var _sp_strength := &""
 var _sp_t := 0
-var _sp_open := false     # its hit window is open (AIR_SPECIAL_HITBOX)
+var _sp_open := false     # its hit window is open (its drawn hitboxes are live)
 var _sp_hit := false      # it has hit at least once (cancels open up)
 var _sp_hits := 0
 var _sp_next := 0         # the Spiral frame its hitbox is live again from (AS_HIT_EVERY after a hit)
@@ -1592,15 +1600,8 @@ func show_anim(anim: StringName, drawing: int = 0) -> void:
 ## drawing's own frame pixels, so they get the sprite's offset, mirrored when he faces left.
 func boxes(table: Dictionary) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	if sprite.animation in DRAWN_AIR_SPECIALS and is_same(table, BOXES_HIT_TABLE) and not _sp_open:
-		return out  # the Spiral's / Finish slashes' drawn hitboxes (along the Key) are live only in their hit windows
-	if sprite.animation in AIR_SPECIAL_ANIMS and not sprite.animation in DRAWN_AIR_SPECIALS 			and is_same(table, BOXES_HIT_TABLE):
-		if _sp_open:
-			var r: Rect2 = AIR_SPECIAL_HITBOX[sprite.animation]
-			if facing < 0.0:
-				r.position.x = -(r.position.x + r.size.x)
-			out.append(Rect2(position + r.position, r.size))
-		return out
+	if sprite.animation in AIR_SPECIAL_ANIMS and is_same(table, BOXES_HIT_TABLE) and not _sp_open:
+		return out  # the air specials' drawn hitboxes (along the Key) are live only in their hit windows
 	var path := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).resource_path
 	var key := path.get_base_dir().get_file() + "/" + path.get_file()
 	if not table.has(key):
@@ -2041,8 +2042,10 @@ func _sp_step(pressed_strength: StringName) -> void:
 		position.x = clampf(position.x + drift * facing, left_limit, right_limit)  # keeping close to them
 		if foe:
 			position.y = minf(move_toward(position.y, foe.position.y + AF_LEVEL, AF_RISE), FLOOR_Y - 1.0)
-		# One turn per slash, one drawing per frame: the Key points at them (drawing 1) mid-window.
-		_sp_show(&"attack_af", posmod(t - slashes[0], 6))
+		# One turn per slash, one drawing per frame: the Key points at them (drawing 1 of the set) mid-window; the steep
+		# and the flatter ring alternate slash by slash.
+		var ring_set := (maxi(0, t - slashes[0]) / 6) % 2
+		_sp_show(&"attack_af", ring_set * 6 + posmod(t - slashes[0], 6))
 		return
 	if _sp_strength == &"light":
 		_end_air_special()
