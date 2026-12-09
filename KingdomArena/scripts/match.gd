@@ -28,6 +28,12 @@ const FLOOR_Y := 600.0
 const STAGE_WIDTH := 2560.0
 const START_X := [1060.0, 1500.0]
 const LOST_HP_DELAY := 30
+## Combo counter (Kvon, December 9: "a simple combo hit counter that reveals if a combo is true or not"): a fighter's
+## combo count continues only while the opponent is still reeling / airborne (Fighter.combo_hits resets when they recover),
+## so "N HITS" + "TRUE COMBO" shows a true combo; a new hit landing within COMBO_GAP_SHOW game frames after the opponent
+## recovered shows "NOT A TRUE COMBO" with how many frames they were free (they could have blocked).
+const COMBO_GAP_SHOW := 40
+const COMBO_SHOW_FRAMES := 90
 const LOST_HP_DRAIN := 120.0
 const SPARK_FRAMES := 10
 const BARRIER_FRAMES := 16
@@ -74,6 +80,10 @@ var mode := "training"
 var p: Array[Fighter] = []
 var _hp_shown: Array[float] = [10000.0, 10000.0]
 var _lost_wait := [0, 0]
+# Combo counter per DEFENDER (the count is drawn on the attacker's side).
+var _cmb_count := [0, 0]         # the count shown
+var _cmb_gap := [-1, -1]         # frames they were free before this string's first hit (-1 = not shown)
+var _cmb_show := [0, 0]          # frames left to show it
 var _freeze := 0
 var _frames := 0
 var _fx: Array[Dictionary] = []
@@ -180,10 +190,10 @@ func _ready() -> void:
 
 
 func _parse_demo(prefix: String) -> Dictionary:
-	var d := {"walk": -1, "back": -1, "crouch": -1, "crouch_from": 1, "glide": -1, "jump": -1, "jump_hold": -1,
+	var d := {"fwd_from": -1, "fwd_to": -1, "walk": -1, "back": -1, "crouch": -1, "crouch_from": 1, "glide": -1, "jump": -1, "jump_hold": -1,
 		"jump2": -1, "dash": -1, "bdash": -1, "hit": -1, "knock": -1, "light": [], "medium": [], "heavy": [], "r1": [],
 		"grab": [], "qcf": [], "qcb": []}
-	var names := {"walk-demo-ticks": "walk", "back-demo-ticks": "back", "crouch-demo-ticks": "crouch",
+	var names := {"forward-demo-from": "fwd_from", "forward-demo-to": "fwd_to", "walk-demo-ticks": "walk", "back-demo-ticks": "back", "crouch-demo-ticks": "crouch",
 		"crouch-demo-from": "crouch_from", "glide-demo-ticks": "glide", "jump-demo-at": "jump",
 		"jump-hold-to": "jump_hold", "jump2-demo-at": "jump2", "dash-demo-at": "dash", "bdash-demo-at": "bdash",
 		"hit-demo-at": "hit", "knock-demo-at": "knock"}
@@ -227,6 +237,7 @@ func _physics_process(_delta: float) -> void:
 		if _grab.is_empty() and not p[0].passing_through() and not p[1].passing_through():
 			_push_apart()  # the Quick Run passes through  # the held fighter is drawn on the grabber: no pushing during a grab
 		_hits()
+		_combo_counter_step()
 	for e: Dictionary in _fx:
 		e["age"] += 1
 	_fx = _fx.filter(func(e: Dictionary) -> bool:
@@ -302,7 +313,7 @@ func _input_for(i: int) -> Dictionary:
 	# Timed demo presses for automated checks (relative to his facing).
 	var d: Dictionary = _demo[i]
 	var t := f._tick + 1
-	if t <= d["walk"] or (d["glide"] > 0 and (t <= 3 or (t >= 7 and t <= d["glide"]))) \
+	if (d["fwd_from"] > 0 and t >= d["fwd_from"] and t <= d["fwd_to"]) or t <= d["walk"] or (d["glide"] > 0 and (t <= 3 or (t >= 7 and t <= d["glide"]))) \
 			or (d["dash"] > 0 and (t - d["dash"]) in [0, 1, 5, 6]):
 		inp["forward"] = true
 	if t <= d["back"] or (d["bdash"] > 0 and (t - d["bdash"]) in [0, 1, 5, 6]):
@@ -401,6 +412,7 @@ func _hits() -> void:
 		_add_fx(&"barrier" if guarded else &"spark", h["contact"], -away)
 		if not guarded:
 			_lost_wait[p.find(d)] = LOST_HP_DELAY
+			_combo_counter_hit(d)
 		if _trace:
 			if guarded:
 				print("GUARD ", a._tick, " ", attack, " ", level, " ", d.sprite.animation)
@@ -815,10 +827,56 @@ func _draw_grab_fx(pos: Vector2, t: float) -> void:
 
 ## Kingdom Hearts style health bars (dark frame + light rim, green bar with a bright top stripe and darker bottom,
 ## red for health just lost), names, round-win markers, the announcer text and the training guard mode.
+## Combo counter: a hit landed on defender d (not guarded). Its first hit (combo_hits 1) after he recovered out of a
+## combo within COMBO_GAP_SHOW frames is flagged: he was free for that many frames - it wasn't a true combo.
+func _combo_counter_hit(d: Fighter) -> void:
+	var j := p.find(d)
+	if d.combo_hits == 1:
+		var free: int = d._tick - d.combo_recovered_tick + 1  # he could act from the frame he recovered
+		_cmb_gap[j] = free if free <= COMBO_GAP_SHOW else -1
+	_cmb_count[j] = d.combo_hits
+	_cmb_show[j] = COMBO_SHOW_FRAMES
+	if _trace and (d.combo_hits >= 2 or _cmb_gap[j] >= 0):
+		print("COMBO ", j, " hits=", d.combo_hits, " gap=", _cmb_gap[j])
+
+
+## Once per game frame: the counter fades once the combo is over.
+func _combo_counter_step() -> void:
+	for j in 2:
+		if _cmb_show[j] > 0 and p[j].combo_hits == 0:
+			_cmb_show[j] -= 1
+
+
+func _draw_combo_counter(font: Font, ink: Color) -> void:
+	for j in 2:
+		if _cmb_show[j] <= 0:
+			continue
+		var a := 1 - j  # drawn under the attacker's bar
+		var count: int = _cmb_count[j]
+		var fade: float = clampf(_cmb_show[j] / 20.0, 0.0, 1.0)
+		var x := 40.0 if a == 0 else 720.0
+		var align := HORIZONTAL_ALIGNMENT_LEFT if a == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+		var y := 150.0
+		if count >= 2:
+			var big := "%d HITS" % count
+			_hud.draw_string_outline(font, Vector2(x, y), big, align, 520.0, 40, 8, Color(ink, fade))
+			_hud.draw_string(font, Vector2(x, y), big, align, 520.0, 40, Color(Color8(255, 226, 120), fade))
+			y += 26.0
+			if _cmb_gap[j] < 0:
+				_hud.draw_string_outline(font, Vector2(x, y), "TRUE COMBO", align, 520.0, 18, 5, Color(ink, fade))
+				_hud.draw_string(font, Vector2(x, y), "TRUE COMBO", align, 520.0, 18, Color(Color8(120, 235, 140), fade))
+				y += 24.0
+		if _cmb_gap[j] >= 0:
+			var note := "NOT A TRUE COMBO - free for %d frame%s" % [_cmb_gap[j], "" if _cmb_gap[j] == 1 else "s"]
+			_hud.draw_string_outline(font, Vector2(x, y), note, align, 520.0, 18, 5, Color(ink, fade))
+			_hud.draw_string(font, Vector2(x, y), note, align, 520.0, 18, Color(Color8(255, 110, 110), fade))
+
+
 func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	var ink := Color8(10, 16, 40)
 	var names := ["SORA", "SORA" if mode == "pvp" else ("SORA (CPU)" if mode == "cpu" else "TRAINING DUMMY")]
+	_draw_combo_counter(font, ink)
 	for i in 2:
 		var bar := Rect2(40.0 if i == 0 else 720.0, 34.0, 520.0, 20.0)
 		_hud.draw_rect(bar.grow(4.0), ink)

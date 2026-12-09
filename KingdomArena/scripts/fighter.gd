@@ -562,6 +562,7 @@ var fast_fall_hit := false
 var combo_hits := 0
 ## Strength of the hit that started the combo he is taking, and the damage the last hit dealt (after scaling).
 var combo_starter := &"light"
+var combo_recovered_tick := -100000  # the tick he last recovered out of a combo (hitstun / juggle)
 var last_damage := 0
 var push_v := 0.0
 var push_dir := 1.0
@@ -1174,6 +1175,13 @@ func step(inp: Dictionary) -> void:
 	if _hold >= holds[sprite.frame]:
 		var at_end := sprite.frame + 1 == holds.size()
 		if anim == &"jump_start" and at_end:
+			if absf(_takeoff_vx) <= WALK_JUMP_VX:
+				# (Kvon, December 9: jump-cancelling a ground attack should let him jump diagonally) The direction held on
+				# the last takeoff frame sets a walking-speed jump's direction, as Arc System Works games read it at the end
+				# of pre-jump - up pressed a frame or two before forward still gives the forward jump (it used to be fixed
+				# on the frame up was pressed, so a stick rolled from up to up-forward jumped straight up). Glide and
+				# back-dash jumps keep their own momentum.
+				_takeoff_vx = WALK_JUMP_VX if forward and not back else (-WALK_JUMP_VX if back and not forward else 0.0)
 			_air = true  # leave the floor
 			_fast_fall = false
 			_vy = -JUMP_SPEED
@@ -1799,6 +1807,8 @@ func _hurt_step() -> void:
 
 ## Back in control: standing, or crouching if down is held (or the dummy's crouching-guard mode).
 func _recover() -> void:
+	if combo_hits > 0:
+		combo_recovered_tick = _tick  # a combo on him just ended (match.gd's combo counter measures the gap to the next hit)
 	state = &"control"
 	_hard_down = false
 	combo_hits = 0
