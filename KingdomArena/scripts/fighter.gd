@@ -472,10 +472,16 @@ void fragment() {
 ## direction a little toward them each frame; now its direction turns toward the opponent's body every frame, AS_HOME_TURN
 ## of the way, until he passes them), "the momentum of the spiral [should] carry him forward before sending towards the
 ## ground at the end" (AS_END_CARRY forward, AS_END_DROP down + fast fall; no hang).
-const AS_FRAMES := {&"light": 22, &"medium": 26, &"heavy": 28}
-const AS_VEL := {&"light": Vector2(15.0, 0.0), &"medium": Vector2(14.5, -3.5), &"heavy": Vector2(15.0, -1.5)}
-const AS_HOME_SPEED := 15.0
-const AS_HOME_TURN := 0.3
+## Kvon (December 9): "heavy spiral [should] track the opponent and travel further" - H rolls 36 frames at 17 px/f
+## (~610 px, was 28 at 15 = ~420), turns AS_HOME_TURN .5 of the way toward the opponent each frame (was .3), aiming
+## AS_HOME_BEHIND px short of them so the Key's wheel stays on them, and carries them at AS_CARRY_H of his speed (was .85
+## for all: it carried them ahead of him, so from far away only the first hit landed).
+const AS_FRAMES := {&"light": 22, &"medium": 26, &"heavy": 36}
+const AS_VEL := {&"light": Vector2(15.0, 0.0), &"medium": Vector2(14.5, -3.5), &"heavy": Vector2(17.0, -1.5)}
+const AS_HOME_SPEED := 17.0
+const AS_HOME_TURN := 0.5
+const AS_HOME_BEHIND := 60.0
+const AS_CARRY_H := 0.6
 const AS_HIT_EVERY := 5
 const AS_HITS := 4
 const AS_POP := 4.0
@@ -1917,16 +1923,19 @@ func _sp_step(pressed_strength: StringName) -> void:
 				_sp_vel = Vector2(v.x * facing, v.y)
 			if _sp_strength == &"heavy" and foe != null:
 				# H: steers toward the opponent's body every frame (until he has passed them).
-				var to: Vector2 = (foe.position + Vector2(0, -110)) - (position + Vector2(0, -110))
+				var to: Vector2 = (foe.position + Vector2(-AS_HOME_BEHIND * facing, -110)) - (position + Vector2(0, -110))
 				if to.length() > 20.0 and signf(to.x) == facing:
 					_sp_vel = _sp_vel.lerp(to.normalized() * AS_HOME_SPEED, AS_HOME_TURN)
 					_sp_vel = _sp_vel.normalized() * AS_HOME_SPEED
 			position.x = clampf(position.x + _sp_vel.x, left_limit, right_limit)
 			position.y += _sp_vel.y
-			# A hit window every AS_HIT_EVERY frames, each for 2 frames, up to AS_HITS.
-			var w: int = (_sp_t - 2) / AS_HIT_EVERY
-			var in_w: bool = _sp_t >= 2 and (_sp_t - 2) % AS_HIT_EVERY < 2 and w < AS_HITS
-			if in_w and (_sp_t - 2) % AS_HIT_EVERY == 0:
+			# A hit window every AS_HIT_EVERY frames, each for 2 frames, until AS_HITS hits have landed (counted by hits,
+			# not windows - from far away the first windows pass before he reaches them).
+			var at_w: bool = _sp_t >= 2 and (_sp_t - 2) % AS_HIT_EVERY == 0
+			if at_w and attack_hit:
+				_sp_hits += 1  # the last window hit
+			var in_w: bool = _sp_t >= 2 and (_sp_t - 2) % AS_HIT_EVERY < 2 and _sp_hits < AS_HITS
+			if in_w and at_w:
 				attack_hit = false  # a new hit
 			_sp_open = in_w
 			_sp_show(&"attack_as", (_sp_t / 2) % 11)
@@ -2138,7 +2147,7 @@ func hit_info() -> Dictionary:
 		var a_h: Dictionary = AIR_HITS[anim].duplicate()
 		a_h["launch"] = false
 		if anim == &"attack_as":
-			a_h["carry_vx"] = _sp_vel.x * AS_CARRY  # world px / frame: they travel with him (a little slower)
+			a_h["carry_vx"] = _sp_vel.x * (AS_CARRY_H if _sp_strength == &"heavy" else AS_CARRY)  # they travel with him
 		return a_h
 	if QR_HITS.has(anim):
 		var h: Dictionary = QR_HITS[anim].duplicate()
