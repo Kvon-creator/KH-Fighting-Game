@@ -27,6 +27,7 @@ GROUPS = [
     (('saved_attacks',), 'attacks'),
     (('atk_guard',), 'guard'),
     (('qrun_', 'atk_qrm', 'atk_qrh'), 'specials/quick_run'),
+    (('atk_as_', 'atk_as2d', 'atk_af'), 'specials/aerial'),
     (('hurt_',), 'hurt'),
     (('jump_bdash',), 'movement/back_dash'),
     (('jump_dash',), 'movement/air_dash'),

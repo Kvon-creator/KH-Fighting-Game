@@ -59,7 +59,7 @@ JUMP = version if version.startswith(('jump_start_v', 'jump_rise_v', 'jump_apex_
                                       'atk_clight_v', 'atk_cmed_v', 'atk_cheavy_v', 'atk_jlight_v', 'atk_jmed_v',
                                       'atk_jheavy_v', 'atk_guard_v', 'atk_grab_v', 'hurt_grab_v',
                                       'atk_agrab_v', 'hurt_agrab_v',
-                                      'qrun_start_v', 'qrun_loop_v', 'qrun_stop_v', 'qrun_spin_v', 'atk_qrm_v', 'atk_qrh2_v', 'atk_qrh3_v')) else None
+                                      'qrun_start_v', 'qrun_loop_v', 'qrun_stop_v', 'qrun_spin_v', 'atk_qrm_v', 'atk_qrh2_v', 'atk_qrh3_v', 'atk_as_v')) else None
 # Hurt set and the attacks share the whole-body machinery (spin/roll/ground) of the hurt recipes.
 HURT = JUMP if JUMP and JUMP.startswith(('hurt_', 'atk_')) else None
 if JUMP:
@@ -118,6 +118,7 @@ GRAB_CANVAS = OUT_NAME.startswith(('atk_grab_v', 'hurt_grab_v', 'atk_agrab_v', '
 import re as _re_qrh3
 _m_qrh3 = _re_qrh3.match(r'atk_qrh3_v(\d+)', OUT_NAME)
 QRH3_BIG = bool(_m_qrh3) and int(_m_qrh3.group(1)) >= 4   # (by number: 'atk_qrh3_v10' starts with 'atk_qrh3_v1')
+QRH3_BIG = QRH3_BIG or OUT_NAME.startswith('atk_as_v')       # Aerial Spiral: the Key's wheel needs the big canvas too
 if GRAB_CANVAS or QRH3_BIG:
     CANVAS_H = 1024
 CANVAS_W = 1024 if GRAB_CANVAS or QRH3_BIG else 512
@@ -715,6 +716,7 @@ if RUN:
                        # front flip 3 x 3, overhead chop (hit) 3, falling follow-through 4 (the game holds it until he
                        # lands), landing 4, rise 5.
                        'atk_qrh2': [3, 2, 3, 4],
+                       'atk_as': [2]*8,   # Aerial Spiral roll loop (the game picks the drawing as it rolls)
                        'atk_qrh3': [3, 3, 3, 3, 4, 4, 5] if JUMP.endswith(('_v1', '_v2', '_v3')) else (
                            [2, 2, 2, 3, 4, 5, 6] if JUMP.endswith(('_v4', '_v5', '_v6')) else [2, 2, 2, 3, 2, 2, 4, 5, 6])
                        }[JUMP.rsplit('_v', 1)[0]]
@@ -4404,6 +4406,26 @@ if LOOP:
                             RUN_KEYS = [wind_k, coil_k, sw1_k, sw2_k, hit_k, follow_k, follow2_k, follow3_k, recover_k,
                                         back_k]
                     print('QRM_PHI_HIT', round(phi_hit, 1))
+                elif jpart == 'atk_as':
+                    # Aerial Spiral (Kvon, December 9; reference design/references/Air_Spiral.mp4 - KH2's Aerial Spiral):
+                    # Sora curled into a ball, somersaulting forward with the Keyblade held out at arm's length so its
+                    # tip traces a wheel (the video's glowing ring). One tucked pose - knees pulled to the chest, the Key
+                    # arm reaching forward-up, the Key continuing the arm, the free fist tucked in - rolled forward in 45
+                    # deg steps (8 drawings = one full turn, looped by the game while he travels). Big canvas; drawn
+                    # OFFSET px higher so the wheel's lower half stays in the frame (Godot shifts back).
+                    Z_ = Vector((0, 0, 1))
+                    import re as re_a
+                    m_o = re_a.search(r'_oy(\d+)', OUT_NAME)
+                    oy_ = int(m_o.group(1)) if m_o else 220
+                    for k_i in range(8):
+                        k_ = hurt({'L': (.10, LAT['L'], .46, 30.0), 'R': (-.02, LAT['R'], .40, 40.0)}, -.10, 18.0, 20.0,
+                                  -20.0, U_*.42 + V_*.16 + Z_*1.30, (U_*.62 + V_*.12 + Z_*.78).normalized(),
+                                  T_((.18, -.25, 1.00)), roll=-45.0*k_i)
+                        k_['release'] = 1.0
+                        k_['no_center'] = True
+                        k_['offset_px'] = (0, oy_)
+                        k_['smear'] = 1
+                        RUN_KEYS.append(k_)
                 elif jpart in ('atk_qrh2', 'atk_qrh3'):
                     # Quick Run Heavy (Kvon, November 19: "Copy the medium version for the first hit, then lead into a
                     # rising upward slash that carries both players off the ground, leading into a frontflip overhead

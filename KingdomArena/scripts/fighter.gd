@@ -15,6 +15,7 @@ const FEET := Vector2(192, 354)
 ## added above him, so his feet sit 192 px lower in the frame.
 const TALL_FEET := {&"attack_cheavy": Vector2(192, 354 + 192),
 	&"attack_qr_h2": Vector2(192, 354 + 192), &"attack_qr_h3": Vector2(384, 736.5),  # h3: 768 x 768 frames
+	&"attack_as": Vector2(384, 736.5),
 	# Ground grab (Kvon, November 11): Sora and the grabbed opponent share one 768 x 768 frame (the 1024 render canvas
 	# at the usual x 0.75), his feet in the middle of the bottom.
 	&"grab": Vector2(384, 738), &"grab_held": Vector2(384, 738),
@@ -255,7 +256,10 @@ const ANIMATIONS := {
 	# Aerial Spiral / Aerial Finish (Kvon, December 3) - STAND-IN drawings until their own are made: the double jump's
 	# spin for the buzzsaw, the Quick Run Medium's sweep / hit / follow-through for the circular slashes, the Jumping
 	# Medium and Heavy for the side slash and the diagonal finisher. Their hits use AIR_SPECIAL_HITBOX, not the drawings.
-	&"attack_as": ["res://assets/sora/jump_spin_384/", "sora_jump_spin_", [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], []],
+	# Aerial Spiral (its own drawings, December 9; after design/references/Air_Spiral.mp4): curled into a ball, somersaulting
+	# forward with the Key held out at arm's length - 8 drawings, one full turn in 45 deg steps, looped while he rolls; the
+	# smears make the Key's wheel. 768 x 768 frames (TALL_FEET), drawn 220 px (1024 canvas) higher (DRAW_SHIFT_Y).
+	&"attack_as": ["res://assets/sora/attack_as_384/", "sora_attack_as_", [2, 2, 2, 2, 2, 2, 2, 2], []],
 	&"attack_af": ["res://assets/sora/attack_qr_m_384/", "sora_attack_qr_m_", [2, 2, 2], [], [2, 3, 4]],
 	&"attack_af_m": ["res://assets/sora/attack_jmedium_384/", "sora_attack_jmedium_", [2, 3, 3, 3, 3, 4, 5], []],
 	&"attack_af_h": ["res://assets/sora/attack_jheavy_384/", "sora_attack_jheavy_", [2, 4, 4, 3, 5, 3, 3], []],
@@ -281,7 +285,8 @@ const DRAW_SHIFT := {&"attack_medium": [0, 0, 0, 0, 0, 90, 30, 0, 0, 0],
 	&"attack_jheavy": [0, 0, 0, 52.5, 0, 0, 0]}
 ## Drawings drawn shifted UP inside their frame (the Jumping Heavy's low chop): shifted back down by this many px.
 const DRAW_SHIFT_Y := {&"attack_jheavy": [0, 0, 0, 15, 15, 0, 0],
-	&"attack_qr_h3": [225, 225, 225, 60, 60, 0, 0, 0, 0]}  # flips / wind-up + first in-between drawn 300 / 80 px higher
+	&"attack_qr_h3": [225, 225, 225, 60, 60, 0, 0, 0, 0],  # flips / wind-up + first in-between drawn 300 / 80 px higher
+	&"attack_as": [165, 165, 165, 165, 165, 165, 165, 165]}  # the Spiral's roll drawn 220 px higher
 ## Keyblade smear layers (separate from the body art, drawn on top of it), one texture per drawing.
 const SMEARS := {&"attack_medium": ["res://assets/sora/attack_medium_smear_384/", "sora_attack_medium_smear_"],
 	&"attack_light": ["res://assets/sora/attack_light_smear_384/", "sora_attack_light_smear_"],
@@ -295,6 +300,7 @@ const SMEARS := {&"attack_medium": ["res://assets/sora/attack_medium_smear_384/"
 	&"attack_qr_m": ["res://assets/sora/attack_qr_m_smear_384/", "sora_attack_qr_m_smear_"],
 	&"attack_qr_h2": ["res://assets/sora/attack_qr_h2_smear_384/", "sora_attack_qr_h2_smear_"],
 	&"attack_qr_h3": ["res://assets/sora/attack_qr_h3_smear_384/", "sora_attack_qr_h3_smear_"],
+	&"attack_as": ["res://assets/sora/attack_as_smear_384/", "sora_attack_as_smear_"],
 	&"grab": ["res://assets/sora/grab_fx_768/", "sora_grab_fx_"]}  # the strike's smear + impact burst
 
 ## Floor shadow (Kvon, November 17: "shadowing by provide an invisible light source in the background"; chose shadows of
@@ -1958,7 +1964,7 @@ func _sp_step(pressed_strength: StringName) -> void:
 			if in_w and at_w:
 				attack_hit = false  # a new hit
 			_sp_open = in_w
-			_sp_show(&"attack_as", (_sp_t / 2) % 11)
+			_sp_show(&"attack_as", (_sp_t / 2) % 8)
 		else:
 			# The roll is over: its momentum carries him on forward while he is sent toward the ground.
 			var hit_ := _sp_hit
