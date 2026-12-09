@@ -482,6 +482,11 @@ const AS_HOME_SPEED := 17.0
 const AS_HOME_TURN := 0.5
 const AS_HOME_BEHIND := 60.0
 const AS_CARRY_H := 0.6
+## Kvon (December 9): "all versions of spiral [should] have enough hitstun on grounded opponents to continue a combo
+## once the player lands": a Spiral hit on a grounded opponent stuns them for the rest of the roll + his drop to the
+## floor + AS_GROUND_LINK frames (a 5L / 2L / 5M after landing), not reduced by combo decay (was ~11 frames: he landed
+## 5-16 frames after the last hit and they were free 14-17 frames before a 5L could connect).
+const AS_GROUND_LINK := 14
 const AS_HIT_EVERY := 5
 const AS_HITS := 4
 const AS_POP := 4.0
@@ -1679,8 +1684,13 @@ func take_hit(strength: StringName, level: StringName, launch: bool, away: float
 		else:
 			_start_hurt_air(-JUGGLE_SPEED * decay, LAUNCH_VX * away, LAUNCH_GRAVITY)
 	else:
+		var was_reeling := state == &"stun"
 		state = &"stun"
 		_stun = maxi(1, roundi(int(info.get("stun", HITSTUN[strength])) * decay))
+		if info.has("stun_exact"):
+			_stun = int(info["stun_exact"])  # (Aerial Spiral on the ground: worked out by the attacker, no decay)
+			if was_reeling:
+				return false  # keep reeling (restarting the reel's step-back each hit pushed him ~150 px over 4 hits)
 		_stun_len = _stun
 		show_anim(&"hurt_ground")
 	return false
@@ -1875,6 +1885,16 @@ func _sp_show(anim: StringName, drawing: int) -> void:
 	var hit_was := attack_hit
 	show_anim(anim, drawing)
 	attack_hit = hit_was
+
+
+## Hitstun for a Spiral hit on a grounded opponent: the frames left in the roll + his drop to the floor afterwards
+## (AS_END_DROP down under fast-fall gravity) + AS_GROUND_LINK.
+func _spiral_ground_stun() -> int:
+	var left := maxi(0, int(AS_FRAMES[_sp_strength]) - _sp_t)
+	var h := maxf(0.0, FLOOR_Y - position.y - _sp_vel.y * left)  # height when the roll ends
+	var g := JUMP_GRAVITY * FAST_FALL_GRAVITY
+	var fall := (-AS_END_DROP + sqrt(AS_END_DROP * AS_END_DROP + 2.0 * g * h)) / g
+	return left + int(ceil(fall)) + AS_GROUND_LINK
 
 
 ## Starts a jumping attack (from a Heavy Spiral's chain).
@@ -2148,6 +2168,9 @@ func hit_info() -> Dictionary:
 		a_h["launch"] = false
 		if anim == &"attack_as":
 			a_h["carry_vx"] = _sp_vel.x * (AS_CARRY_H if _sp_strength == &"heavy" else AS_CARRY)  # they travel with him
+			a_h["stun_exact"] = _spiral_ground_stun()
+			if foe != null and not foe.is_airborne():
+				a_h["push"] = 1.0  # a grounded opponent stays in reach for the follow-up after he lands
 		return a_h
 	if QR_HITS.has(anim):
 		var h: Dictionary = QR_HITS[anim].duplicate()
